@@ -1,0 +1,28 @@
+# Chỉ theo dõi ba project SmartCard, không đưa cả workspace Eclipse lên Git.
+/*
+!/.gitignore
+!/README.md
+!/SmartCardBackend/
+!/SmartCardClient/
+!/SmartCardDemo/
+
+# Cấu hình riêng, dữ liệu chạy và log.
+.env
+.env.*
+!/.env.example
+!/SmartCardBackend/.env.example
+*.log
+*.sqlite*
+*.eeprom
+/SmartCardBackend/data/
+
+# Dependency, file build và cấu hình công cụ cục bộ.
+.serena/
+node_modules/
+/SmartCardBackend/dist/
+/SmartCardClient/bin/
+/SmartCardClient/target/
+/SmartCardDemo/.gen/
+/SmartCardDemo/bin/
+/SmartCardDemo/deliverables/
+*.class

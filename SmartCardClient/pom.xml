@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>vn.lab.smartcard</groupId>
+    <artifactId>smart-card-client</artifactId>
+    <version>1.0.0</version>
+    <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <maven.compiler.release>17</maven.compiler.release>
+        <jc.home.simulator>C:/JavaCard/simulator</jc.home.simulator>
+    </properties>
+    <dependencies>
+        <dependency>
+            <groupId>com.oracle.javacard</groupId>
+            <artifactId>amservice</artifactId>
+            <version>1.0</version>
+            <scope>system</scope>
+            <systemPath>${jc.home.simulator}/client/AMService/amservice.jar</systemPath>
+        </dependency>
+        <dependency>
+            <groupId>com.oracle.javacard</groupId>
+            <artifactId>socketprovider</artifactId>
+            <version>1.0</version>
+            <scope>system</scope>
+            <systemPath>${jc.home.simulator}/client/COMService/socketprovider.jar</systemPath>
+        </dependency>
+    </dependencies>
+    <build>
+        <sourceDirectory>src</sourceDirectory>
+        <plugins>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.5.0</version>
+                <configuration>
+                    <mainClass>vn.lab.smartcard.LabCardClient</mainClass>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

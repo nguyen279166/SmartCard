@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10192b">
+  <title>LabCard · Quản lý thẻ phòng lab</title>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#workspace">Đến nội dung</a>
+  <aside class="sidebar">
+    <a class="brand" href="#tong-quan"><span class="brand-mark" data-icon="card"></span><span>LabCard<small>SMART CARD CONSOLE</small></span></a>
+    <nav aria-label="Điều hướng chính">
+      <p class="nav-label">KHÔNG GIAN LÀM VIỆC</p>
+      <a href="#dang-nhap" data-view="dang-nhap" hidden><span data-icon="lock"></span>Đăng nhập</a>
+      <a href="#tong-quan" data-view="tong-quan" hidden><span data-icon="grid"></span>Tổng quan</a>
+      <a href="#dang-ky" data-view="dang-ky" hidden><span data-icon="user"></span>Đăng ký</a>
+      <a href="#the" data-view="the" hidden><span data-icon="card"></span>Quản lý thẻ</a>
+      <a href="#lich-su" data-view="lich-su" hidden><span data-icon="history"></span>Giao dịch</a>
+      <a href="#sqlite" data-view="sqlite" hidden><span data-icon="database"></span>SQLite <small>DB</small></a>
+    </nav>
+    <div class="sidebar-footer"><span data-icon="terminal"></span><span>Môi trường cục bộ<small>Eclipse Java Card Simulator</small></span></div>
+  </aside>
+  <div class="workspace" id="workspace" tabindex="-1">
+    <header class="topbar">
+      <div class="breadcrumb">Phòng lab <span aria-hidden="true">/</span> <strong id="breadcrumb">Tổng quan</strong></div>
+      <div class="button-row account-tools"><span id="account-message" role="status"></span><span id="account-role" class="pill" hidden></span><button id="account-logout" class="button" hidden>Đăng xuất</button><button class="health" id="health" title="Kiểm tra lại kết nối backend"><span class="status-dot"></span><span id="health-text">Đang kiểm tra backend</span></button></div>
+    </header>
+    <main class="content">
+      <section id="view-dang-nhap" aria-labelledby="login-title" hidden>
+        <div class="page-heading"><div><p class="eyebrow">TRUY CẬP HỆ THỐNG</p><h1 id="login-title">Đăng nhập LabCard</h1><p>Chọn đăng nhập với tư cách người dùng hoặc quản trị viên.</p></div></div>
+        <article class="panel login-panel">
+          <form id="account-login">
+            <label for="login-role">Vai trò</label><select id="login-role"><option value="USER">Người dùng</option><option value="ADMIN">Quản trị viên</option></select>
+            <label id="login-user-field" for="login-id">Mã người dùng<input id="login-id" maxlength="40" autocomplete="username" required></label>
+            <label for="login-password">Mật khẩu<input id="login-password" type="password" autocomplete="current-password" required></label>
+            <p id="admin-setup" class="hint" hidden>Thiết lập <code>CARD_ADMIN_PASSWORD</code> (ít nhất 12 ký tự) trong <code>.env</code>, rồi khởi động lại backend.</p>
+            <button class="button primary" type="submit">Đăng nhập</button>
+          </form>
+          <p class="hint">Chưa có tài khoản người dùng? <a href="#dang-ky">Đăng ký</a>.</p>
+          <p class="feedback" id="login-message" role="status" hidden></p>
+        </article>
+      </section>
+      <section id="view-tong-quan" aria-labelledby="dashboard-title" hidden>
+        <div class="page-heading"><div><p class="eyebrow">BẢNG ĐIỀU KHIỂN</p><h1 id="dashboard-title">Quản lý thẻ phòng lab</h1><p>Mở khóa thẻ, quản lý thiết bị và theo dõi hoạt động mượn trả.</p></div><button id="refresh-dashboard" class="button"><span data-icon="refresh"></span>Làm mới</button></div>
+        <div class="overview-grid">
+          <article class="card-hero" aria-labelledby="card-title">
+            <div class="hero-top"><div><p class="eyebrow">JAVA CARD SIMULATOR</p><h2 id="card-title">Thẻ thiết bị</h2></div><span class="pill hero-pill" id="card-state">Đang kiểm tra</span></div>
+            <div class="chip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="hero-bottom"><div><p class="hero-label">CHỦ THẺ</p><strong id="card-name">—</strong><p id="card-id" class="mono">Chưa đọc thẻ</p></div><div><p class="hero-label">COUNTER</p><strong id="card-counter" class="mono">—</strong></div></div>
+          </article>
+          <article class="panel access-panel">
+            <div class="panel-title"><span class="icon-tile" data-icon="lock"></span><div><h2 id="access-title">Mở khóa thẻ</h2><p id="access-description">Xác thực PIN để mở hồ sơ và thực hiện mượn trả.</p></div></div>
+            <form id="pin-form">
+              <p class="hint" id="assigned-slot"></p>
+              <label for="pin">Mã PIN</label>
+              <div class="pin-row"><input id="pin" type="password" pattern="[0-9]{4}" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••" required><button class="button primary" type="submit" id="unlock">Mở khóa</button></div>
+              <p class="hint">Nhập 4 chữ số. PIN mặc định của applet mới: <code>1234</code>.</p>
+            </form>
+            <p class="hint" id="card-unavailable" hidden></p>
+            <div id="access-open" hidden><p class="hint">Phiên thẻ hết hạn sau 15 phút kể từ lúc mở khóa.</p><button class="button" id="logout"><span data-icon="lock"></span>Khóa thẻ</button></div>
+            <p class="feedback" id="access-message" role="status" hidden></p>
+          </article>
+        </div>
+        <div class="metrics" aria-label="Số liệu thiết bị">
+          <article class="metric"><span class="icon-tile" data-icon="box"></span><div><span>Loại thiết bị</span><strong id="metric-devices">—</strong></div></article>
+          <article class="metric"><span class="icon-tile mint" data-icon="layers"></span><div><span>Đơn vị còn trong kho</span><strong id="metric-available">—</strong></div></article>
+          <article class="metric"><span class="icon-tile gold" data-icon="hand"></span><div><span>Thiết bị thẻ đang giữ</span><strong id="metric-held">—</strong></div></article>
+        </div>
+        <div class="work-grid">
+          <article class="panel">
+            <div class="panel-title"><span class="icon-tile" data-icon="arrows"></span><div><h2>Mượn / trả thiết bị</h2><p>Mỗi giao dịch xử lý 1 thiết bị.</p></div></div>
+            <label for="device">Chọn thiết bị</label><select id="device" disabled><option value="">Đang tải thiết bị…</option></select>
+            <p id="device-hint" class="hint">Đang tải tồn kho.</p>
+            <div class="button-row"><button class="button primary" id="borrow" disabled>Mượn thiết bị</button><button class="button" id="return" disabled>Trả thiết bị</button></div>
+            <p class="feedback" id="work-message" role="status" hidden></p>
+            <div class="holding"><h3>Thẻ đang giữ</h3><div id="holding" class="pill-row"><span class="hint">Mở khóa thẻ để xem.</span></div></div>
+          </article>
+          <article class="panel">
+            <div class="panel-title"><span class="icon-tile mint" data-icon="layers"></span><div><h2>Kho thiết bị</h2><p>Số lượng còn lại trên tổng số trong kho.</p></div></div>
+            <div id="devices" class="device-list"><p class="empty">Đang tải thiết bị…</p></div>
+          </article>
+        </div>
+        <section class="panel profile-panel" aria-labelledby="profile-title">
+          <div class="panel-title"><span class="icon-tile" data-icon="user"></span><div><h2 id="profile-title">Hồ sơ & bảo mật</h2><p>Dữ liệu hồ sơ được lưu mã hóa trên thẻ, không nằm trong SQLite.</p></div></div>
+          <p id="profile-locked" class="empty">Mở khóa thẻ để xem hoặc chỉnh sửa hồ sơ và đổi PIN.</p>
+          <div id="profile-open" class="profile-grid" hidden>
+            <form id="profile-form">
+              <h3>Hồ sơ chủ thẻ</h3>
+              <div class="field-grid">
+                <label>Họ tên <input id="profile-name" maxlength="32" required><small data-bytes="32"></small></label>
+                <label>Ngày sinh <input id="profile-dob" placeholder="dd/mm/yyyy" maxlength="10" required><small>Định dạng dd/mm/yyyy</small></label>
+                <label>Quê quán / địa chỉ <input id="profile-address" maxlength="48" required><small data-bytes="48"></small></label>
+                <label>Mã thẻ / bảo hiểm <input id="profile-insurance" maxlength="16" required><small data-bytes="16"></small></label>
+              </div>
+              <button class="button primary" type="submit">Lưu hồ sơ</button><p class="feedback" id="profile-message" role="status" hidden></p>
+            </form>
+            <form id="pin-change-form">
+              <h3>Đổi PIN</h3>
+              <label for="new-pin">PIN mới</label><input id="new-pin" type="password" pattern="[0-9]{4}" inputmode="numeric" maxlength="4" autocomplete="new-password" required>
+              <label for="confirm-pin">Nhập lại PIN mới</label><input id="confirm-pin" type="password" pattern="[0-9]{4}" inputmode="numeric" maxlength="4" autocomplete="new-password" required>
+              <p class="hint">Sau khi đổi PIN, thẻ sẽ khóa lại.</p>
+              <button class="button" type="submit">Đổi PIN</button><p class="feedback" id="pin-message" role="status" hidden></p>
+            </form>
+          </div>
+        </section>
+      </section>
+      <section id="view-dang-ky" aria-labelledby="registration-title" hidden>
+        <div class="page-heading"><div><p class="eyebrow">DÀNH CHO NGƯỜI DÙNG</p><h1 id="registration-title">Đăng ký người dùng</h1><p>Gửi thông tin để admin cấp một thẻ. Không cần nhập PIN ở bước này.</p></div></div>
+        <article class="panel">
+          <form id="user-register" class="data-toolbar">
+            <label for="register-id">Mã người dùng<input id="register-id" maxlength="40" pattern="[A-Za-z0-9._\-]+" placeholder="VD: SV001" required></label>
+            <label for="register-name" class="search-label">Họ tên<input id="register-name" maxlength="120" autocomplete="name" required></label>
+            <label for="register-password">Mật khẩu tài khoản<input id="register-password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label>
+            <button class="button primary" type="submit">Gửi đăng ký</button>
+          </form>
+          <p class="hint">Mật khẩu tài khoản cần ít nhất 12 ký tự và khác PIN thẻ. Sau khi đăng ký, bạn có thể <a href="#dang-nhap">đăng nhập</a> để theo dõi thẻ.</p>
+          <p class="feedback" id="registration-message" role="status" hidden></p>
+        </article>
+      </section>
+      <section id="view-the" aria-labelledby="cards-title" hidden>
+        <div class="page-heading"><div><p class="eyebrow">QUẢN TRỊ THẺ</p><h1 id="cards-title">Quản lý thẻ</h1><p>Cấp thẻ cho người đã đăng ký và quản lý quyền sử dụng thẻ.</p></div><div class="button-row"><button class="button" id="refresh-cards"><span data-icon="refresh"></span>Làm mới</button></div></div>
+        <p class="feedback" id="cards-message" role="status" hidden></p>
+        <div id="cards-admin">
+          <article class="panel card-admin-panel">
+            <h2>Người dùng đã đăng ký</h2><p class="hint">Chọn người đang chờ trong form cấp thẻ bên dưới. Mỗi người chỉ được giữ một thẻ chưa gỡ, kể cả khi thẻ bị vô hiệu hóa.</p>
+            <div id="users-data" class="table-wrap" role="region" aria-label="Người dùng đã đăng ký" tabindex="0"></div>
+          </article>
+          <article class="panel card-admin-panel">
+            <div class="panel-title"><span class="icon-tile" data-icon="card"></span><div><h2>Cấp thẻ cho người dùng</h2><p>Chọn người chưa có thẻ và nhập PIN để đọc thẻ trong khe. Thẻ mới mặc định chưa kích hoạt.</p></div></div>
+            <form id="card-register" class="data-toolbar">
+              <label class="search-label" for="owner-id">Người được cấp<select id="owner-id" required><option value="">Chưa tải danh sách</option></select></label>
+              <label for="enroll-slot">Khe mô phỏng<select id="enroll-slot" required><option value="">Đang tải khe…</option></select></label>
+              <label for="enroll-pin">PIN thẻ<input id="enroll-pin" type="password" pattern="[0-9]{4}" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••" required></label>
+              <button class="button primary" id="issue-card" type="submit">Cấp thẻ</button>
+            </form>
+          </article>
+          <article class="panel data-panel card-admin-panel">
+            <div class="panel-title"><span class="icon-tile mint" data-icon="layers"></span><div><h2>Danh sách thẻ</h2><p>Khi vô hiệu hóa hoặc gỡ, thẻ không thể mở khóa trong ứng dụng. Gỡ thẻ không xóa giao dịch.</p></div></div>
+            <p id="cards-status" class="data-status" role="status"></p>
+            <div id="cards-data" class="table-wrap" role="region" aria-label="Danh sách thẻ" tabindex="0"></div>
+          </article>
+        </div>
+      </section>
+      <section id="view-lich-su" aria-labelledby="history-title" hidden>
+        <div class="page-heading"><div><p class="eyebrow">NHẬT KÝ HOẠT ĐỘNG</p><h1 id="history-title">Lịch sử giao dịch</h1><p id="history-description">100 giao dịch gần nhất.</p></div><button id="refresh-history" class="button"><span data-icon="refresh"></span>Làm mới</button></div>
+        <article class="panel data-panel">
+          <div class="data-toolbar"><label class="search-label" for="history-search">Tìm mã thiết bị, thẻ hoặc giao dịch<input id="history-search" type="search" placeholder="Ví dụ: OSC-001"></label><label for="history-action">Thao tác<select id="history-action"><option value="">Tất cả</option><option value="BORROW">Mượn</option><option value="RETURN">Trả</option></select></label></div>
+          <p id="history-status" class="data-status" role="status"></p>
+          <div id="transactions" class="table-wrap" role="region" aria-label="Lịch sử giao dịch" tabindex="0"></div>
+        </article>
+      </section>
+      <section id="view-sqlite" aria-labelledby="sqlite-title" hidden>
+        <div class="page-heading"><div><p class="eyebrow">DỮ LIỆU CỤC BỘ</p><h1 id="sqlite-title">Khám phá SQLite</h1><p>Xem dữ liệu backend đang dùng, không cần cài thêm ứng dụng.</p></div><button id="refresh-db" class="button"><span data-icon="refresh"></span>Làm mới</button></div>
+        <div class="db-banner"><span class="icon-tile" data-icon="database"></span><div><strong id="db-file" class="mono">SQLite</strong><p>Hiển thị dữ liệu gốc và kiểu cột. Không chỉnh sửa dữ liệu hoặc chạy lệnh SQL.</p></div><span class="pill">Chỉ đọc</span></div>
+        <nav id="db-tables" class="db-tables" aria-label="Bảng SQLite"></nav>
+        <article class="panel data-panel">
+          <form id="db-search-form" class="data-toolbar"><label class="search-label" for="db-search">Tìm trong bảng<input id="db-search" type="search" maxlength="120" placeholder="Nhập giá trị cần tìm" autocomplete="off"></label><button class="button" type="submit">Tìm kiếm</button><button class="button ghost" id="clear-db-search" type="button">Xóa lọc</button></form>
+          <p id="db-status" class="data-status" role="status">Đang tải SQLite…</p>
+          <div id="db-data" class="table-wrap raw-table" role="region" aria-label="Dữ liệu SQLite" tabindex="0"></div>
+          <div id="db-pagination" class="pagination" hidden><span id="db-page-label"></span><div class="button-row"><button class="button" id="db-prev">Trang trước</button><button class="button" id="db-next">Trang sau</button></div></div>
+        </article>
+      </section>
+      <footer class="footer"><span>LabCard Console</span><span>Java Card · SQLite</span></footer>
+    </main>
+  </div>
+  <dialog id="password-dialog" aria-labelledby="password-title">
+    <div class="dialog-header"><h2 id="password-title">Đặt mật khẩu tài khoản</h2><form method="dialog"><button class="button">Đóng</button></form></div>
+    <p>Người dùng: <strong id="password-user"></strong></p>
+    <form id="password-form"><label for="user-password">Mật khẩu mới (ít nhất 12 ký tự)</label><input id="user-password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required><p><button class="button primary" type="submit">Lưu mật khẩu</button></p></form>
+    <p class="feedback" id="password-message" role="status" hidden></p>
+  </dialog>
+  <dialog id="detail-dialog" aria-labelledby="detail-title"><div class="dialog-header"><h2 id="detail-title">Chi tiết</h2><form method="dialog"><button class="button" aria-label="Đóng chi tiết" autofocus>Đóng</button></form></div><div id="detail-content" class="detail-content"></div></dialog>
+</body>
+</html>
