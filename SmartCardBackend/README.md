@@ -17,18 +17,16 @@ Java Card Simulator
 
 ## Chạy demo
 
-Yêu cầu Node.js 22.13+ (backend dùng `node:sqlite`).
+Yêu cầu Node.js 22.13+ (backend dùng `node:sqlite`), JDK 17+ và Java Card Development Kit
+Simulator/Tools. Từ thư mục này:
 
-1. Khởi động `SmartCardDemo` bằng **Java Card Project Run** trong Eclipse và
-   để simulator lắng nghe cổng `9025`.
-2. Chạy `LabCardClient` bằng **Run Configurations → LabCardClient → Run` một
-   lần để build/install CAP nếu simulator chưa có applet.
-3. Trong thư mục này chạy:
-
-```powershell
-npm run build
-npm start
-```
+1. Lần đầu: `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup-local-environment.ps1`
+   — build CAP từ `SmartCardDemo`, build `LabCardClient`, `npm ci`, `npm run build` và tạo `.env`
+   nếu chưa có. Chạy lại được; `.env` có sẵn sẽ được giữ nguyên.
+2. Bật simulator và cài applet nếu khe trống:
+   `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start-simulator-slot.ps1 -Port 9025`.
+   Cách cũ (Eclipse **Java Card Project Run** + Run Configuration `LabCardClient`) vẫn dùng được.
+3. `npm start` (hoặc `npm run dev` để tự reload).
 
 4. Mở <http://localhost:3456>.
 
@@ -62,7 +60,7 @@ Thẻ cũ và lịch sử không bị xóa khi nâng cấp. Với người dùng
 
 Mỗi khe simulator là một thẻ độc lập, có public key, PIN, counter và danh sách thiết bị giữ riêng. Backend mặc định cho chọn hai khe `9025` và `9026`.
 
-1. Giữ simulator của thẻ cũ trên `9025`. Để mở thêm một khe trên Windows, chạy từ thư mục backend:
+1. Giữ simulator của thẻ cũ trên `9025`. Để mở thêm một khe, chạy từ thư mục backend:
 
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start-simulator-slot.ps1 -Port 9026
@@ -104,9 +102,12 @@ Server chỉ lắng nghe trên loopback. Đăng nhập tạo cookie tài khoản
 phiên tài khoản đó và cho đúng thẻ được cấp. Nếu gọi API từ công cụ khác, giữ cả hai
 cookie để mượn/trả. Thiết kế này dành cho demo cục bộ.
 
-Mặc định backend dùng JDK 25 của Eclipse và các đường dẫn simulator trong
-workspace hiện tại. Có thể ghi đè khi chuyển máy bằng `JAVA_BIN`,
-`SMARTCARD_CLIENT_CLASSES`, `AMSERVICE_JAR` và `SOCKETPROVIDER_JAR`.
+Mặc định backend dùng `java` trong `JAVA_HOME`, class client tại
+`../SmartCardClient/target/classes` và SDK simulator tại `JC_HOME_SIMULATOR`
+(mặc định `C:\JavaCard\simulator`). `setup-local-environment.ps1` ghi các giá trị của máy
+hiện tại vào `.env`. Có thể ghi đè từng mục bằng `JAVA_BIN`, `SMARTCARD_CLIENT_CLASSES`,
+`AMSERVICE_JAR`, `SOCKETPROVIDER_JAR`; client Java nhận thêm `LABCARD_CAP_PATH` và
+`LABCARD_CLIENT_PROPERTIES`.
 
 SQLite mặc định được lưu tại `data/smartcard.sqlite` (đổi bằng `DB_PATH`). Nếu
 muốn mở bằng công cụ desktop như **DB Browser for SQLite**, chọn **Open Database**,

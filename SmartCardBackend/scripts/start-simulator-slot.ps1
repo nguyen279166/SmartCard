@@ -1,36 +1,23 @@
 param(
-    [ValidateRange(9026, 65535)][int]$Port = 9026,
-    [string]$SimulatorHome = 'C:\JavaCard\simulator',
-    [string]$JavaHome = $env:JAVA_HOME,
+    [ValidateRange(1024, 65535)][int]$Port = 9025,
+    [string]$SimulatorHome,
+    [string]$JavaHome,
     [string]$ImageDirectory = (Join-Path $PSScriptRoot '..\data\simulators')
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'java-card-environment.ps1')
 $workspace = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$client = Join-Path $workspace 'SmartCardClient'
-$classes = Join-Path $client 'target\classes'
-if ((-not $JavaHome -or -not (Test-Path (Join-Path $JavaHome 'bin\javac.exe'))) -and $env:JAVA_BIN) {
-    $JavaHome = Split-Path (Split-Path $env:JAVA_BIN)
-}
-if (-not $JavaHome -or -not (Test-Path (Join-Path $JavaHome 'bin\javac.exe'))) {
-    $plugin = Get-ChildItem "$HOME\.p2\pool\plugins" -Directory -Filter 'org.eclipse.justj.openjdk.hotspot.jre.full.win32.*' -ErrorAction SilentlyContinue |
-        Where-Object { Test-Path (Join-Path $_.FullName 'jre\bin\javac.exe') } |
-        Sort-Object Name -Descending | Select-Object -First 1
-    if ($plugin) { $JavaHome = Join-Path $plugin.FullName 'jre' }
-}
-if (-not $JavaHome -or -not (Test-Path (Join-Path $JavaHome 'bin\javac.exe'))) {
-    throw 'Please provide a JDK with -JavaHome (or set JAVA_HOME).'
-}
+$JavaHome = Resolve-JavaHome $JavaHome
+$SimulatorHome = Resolve-SimulatorHome $SimulatorHome
+$env:JC_HOME_SIMULATOR = $SimulatorHome
+
+$cap = Join-Path $workspace 'SmartCardDemo\deliverables\SmartCardDemo\javacard\SmartCardDemo.cap'
+if (-not (Test-Path $cap)) { throw "CAP file missing: $cap. Run scripts\setup-local-environment.ps1 first." }
+$classpath = Build-LabCardClient $JavaHome $SimulatorHome $workspace
+New-Item -ItemType Directory -Force -Path $ImageDirectory | Out-Null
 
 $simulator = Join-Path $SimulatorHome 'runtime\bin\jcsw.exe'
-$amservice = Join-Path $SimulatorHome 'client\AMService\amservice.jar'
-$provider = Join-Path $SimulatorHome 'client\COMService\socketprovider.jar'
-$classpath = "$classes;$amservice;$provider"
-$source = Join-Path $client 'src\vn\lab\smartcard\LabCardClient.java'
-New-Item -ItemType Directory -Force -Path $classes, $ImageDirectory | Out-Null
-& (Join-Path $JavaHome 'bin\javac.exe') --release 17 -encoding UTF-8 -cp "$amservice;$provider" -d $classes $source
-if ($LASTEXITCODE -ne 0) { throw 'Could not build the Java bridge.' }
-
 $image = Join-Path (Resolve-Path $ImageDirectory).Path "card-$Port.eeprom"
 $listener = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($listener) {
@@ -47,6 +34,7 @@ if ($listener) {
     }
 }
 
+# Installs the applet only when the slot has none; never uninstalls or resets an existing card.
 & (Join-Path $JavaHome 'bin\java.exe') -cp $classpath vn.lab.smartcard.LabCardClient --install-if-missing $Port
 if ($LASTEXITCODE -ne 0) { throw "Could not prepare the card on port $Port. No cleanup or reset was attempted." }
 Write-Host "Simulator slot $Port is ready. Use this port in LabCard."

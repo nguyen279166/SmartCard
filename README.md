@@ -10,17 +10,24 @@ Demo quản lý mượn và trả thiết bị phòng lab bằng Java Card. Giao
 
 ## Chạy cục bộ
 
-1. Import applet vào Eclipse có Java Card Development Kit, build file CAP và chạy Java Card Simulator. File CAP được tạo khi build, không có sẵn trong repo.
-2. Build `SmartCardClient` với các thư viện SDK theo hướng dẫn của client. Kiểm tra các đường dẫn tới SDK, Java và file CAP trước khi chạy trên máy khác.
-3. Cài dependency và chạy backend bằng Node.js 22.13 trở lên:
+Cần: Windows, JDK 17+, Node.js 22.13+, Java Card Development Kit Simulator và Tools
+(ví dụ `C:\JavaCard\jcdk-sim-26.0`, `C:\JavaCard\jcdk-tools-26.0`). Script tự dò các thư mục này;
+nếu để chỗ khác thì đặt `JAVA_HOME`, `JC_HOME_SIMULATOR`, `JC_HOME_TOOLS`. Không cần Eclipse.
 
-   ```sh
-   cd SmartCardBackend
-   npm ci
-   npm run build
-   npm start
-   ```
+```powershell
+cd SmartCardBackend
+# 1. Một lần: build CAP, build client Java, npm ci + build, tạo .env (có mật khẩu admin ngẫu nhiên)
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup-local-environment.ps1
+# 2. Mỗi lần chạy: bật simulator 9025 (cài applet nếu khe còn trống), thêm 9026 nếu cần thẻ thứ hai
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start-simulator-slot.ps1 -Port 9025
+# 3. Chạy backend
+npm start
+```
 
-4. Mở <http://localhost:3456>. Để dùng chức năng quản trị, cấu hình `CARD_ADMIN_PASSWORD` trong `SmartCardBackend/.env` theo hướng dẫn của backend. Không commit file `.env` hoặc dữ liệu SQLite/EEPROM.
+Mở <http://localhost:3456>. Mật khẩu quản trị nằm ở `CARD_ADMIN_PASSWORD` trong `SmartCardBackend/.env`;
+PIN thẻ demo là `1234`. Không commit file `.env` hoặc dữ liệu SQLite/EEPROM.
+
+Vẫn có thể build và chạy bằng Eclipse như trước; client và backend tìm file CAP theo đường dẫn
+tương đối trong repo (ghi đè bằng `LABCARD_CAP_PATH` nếu cần).
 
 Đây là demo dành cho môi trường cục bộ, không phải cấu hình production.

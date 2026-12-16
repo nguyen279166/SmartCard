@@ -31,12 +31,37 @@ public final class LabCardClient {
     // This is distinct from the Java Card package AID inside the CAP.
     private static final String LOAD_FILE_AID = "aid:010203040502";
     private static final String APPLET_AID = "aid:01020304050201";
-    private static final Path CAP_PATH = Path.of(
-            "C:/Users/nguye/eclipse-workspace/SmartCardDemo/deliverables/SmartCardDemo/javacard/SmartCardDemo.cap");
-    private static final Path PROPERTIES_PATH = Path.of(
-            "C:/JavaCard/simulator/samples/client.config.properties");
+    private static final Path CAP_PATH = configuredPath("LABCARD_CAP_PATH",
+            workspaceRoot().resolve("SmartCardDemo/deliverables/SmartCardDemo/javacard/SmartCardDemo.cap"));
+    private static final Path PROPERTIES_PATH = configuredPath("LABCARD_CLIENT_PROPERTIES",
+            Path.of(envOrDefault("JC_HOME_SIMULATOR", "C:/JavaCard/simulator"), "samples", "client.config.properties"));
 
     private LabCardClient() { }
+
+    private static String envOrDefault(String name, String fallback) {
+        String value = System.getenv(name);
+        return value == null || value.isBlank() ? fallback : value;
+    }
+
+    private static Path configuredPath(String name, Path fallback) {
+        String value = System.getenv(name);
+        return value == null || value.isBlank() ? fallback : Path.of(value);
+    }
+
+    /** Repo root: the compiled classes live in SmartCardClient/target/classes (or bin). */
+    private static Path workspaceRoot() {
+        try {
+            Path classes = Path.of(LabCardClient.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+            for (Path dir = classes; dir != null; dir = dir.getParent()) {
+                if (dir.getFileName() != null && "SmartCardClient".equals(dir.getFileName().toString())) {
+                    return dir.getParent();
+                }
+            }
+        } catch (Exception ignored) {
+            // Fall back to the working directory below.
+        }
+        return Path.of("").toAbsolutePath();
+    }
 
     public static void main(String[] args) {
         try {

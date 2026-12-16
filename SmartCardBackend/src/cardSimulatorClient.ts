@@ -182,13 +182,14 @@ export class CardSimulatorClient {
   }
 
   private async runBridge(operation: string, pin: string, equipmentId?: string): Promise<BridgeResponse> {
-    const java = process.env.JAVA_BIN ?? defaultJavaBinary();
-    const clientClasses = process.env.SMARTCARD_CLIENT_CLASSES ??
-      "C:\\Users\\nguye\\eclipse-workspace\\SmartCardClient\\target\\classes";
-    const amservice = process.env.AMSERVICE_JAR ??
-      "C:\\JavaCard\\simulator\\client\\AMService\\amservice.jar";
-    const socketProvider = process.env.SOCKETPROVIDER_JAR ??
-      "C:\\JavaCard\\simulator\\client\\COMService\\socketprovider.jar";
+    const java = process.env.JAVA_BIN || defaultJavaBinary();
+    const clientClasses = process.env.SMARTCARD_CLIENT_CLASSES ||
+      path.resolve(__dirname, "..", "..", "SmartCardClient", "target", "classes");
+    const simulatorHome = process.env.JC_HOME_SIMULATOR || "C:\\JavaCard\\simulator";
+    const amservice = process.env.AMSERVICE_JAR ||
+      path.join(simulatorHome, "client", "AMService", "amservice.jar");
+    const socketProvider = process.env.SOCKETPROVIDER_JAR ||
+      path.join(simulatorHome, "client", "COMService", "socketprovider.jar");
     const classpath = [clientClasses, amservice, socketProvider].join(path.delimiter);
     const args = ["-cp", classpath, "vn.lab.smartcard.LabCardClient", "--backend", operation, pin];
     if (equipmentId) args.push(equipmentId);
@@ -295,11 +296,8 @@ function fixedText(value: Buffer, offset: number, length: number): string {
 }
 
 function defaultJavaBinary(): string {
-  if (process.platform === "win32") {
-    const eclipseJava = "C:\\Users\\nguye\\.p2\\pool\\plugins\\org.eclipse.justj.openjdk.hotspot.jre.full.win32.x86_64_25.0.5.v20261030-0959\\jre\\bin\\java.exe";
-    return eclipseJava;
-  }
-  return "java";
+  const javaHome = process.env.JAVA_HOME;
+  return javaHome ? path.join(javaHome, "bin", process.platform === "win32" ? "java.exe" : "java") : "java";
 }
 
 function toCardEquipmentId(deviceId: string): string {
