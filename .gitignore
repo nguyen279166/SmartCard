@@ -1,10 +1,14 @@
-# Chỉ theo dõi ba project SmartCard, không đưa cả workspace Eclipse lên Git.
+# Chỉ theo dõi các project SmartCard và file chạy chung, không đưa cả workspace Eclipse lên Git.
 /*
 !/.gitignore
 !/README.md
 !/SmartCardBackend/
 !/SmartCardClient/
 !/SmartCardDemo/
+!/SmartCardWeb/
+!/docker-compose.yml
+!/project
+!/project.ps1
 
 # Cấu hình riêng, dữ liệu chạy và log.
 .env
@@ -20,6 +24,7 @@
 .serena/
 node_modules/
 /SmartCardBackend/dist/
+/SmartCardWeb/dist/
 /SmartCardClient/bin/
 /SmartCardClient/target/
 /SmartCardDemo/.gen/

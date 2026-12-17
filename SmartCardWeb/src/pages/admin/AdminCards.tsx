@@ -1,0 +1,77 @@
+import { useState } from "react";
+import { del, get, patch, post } from "../../api/client";
+import { Card } from "../../api/types";
+import { Feedback, PageHeading, StatusPill } from "../../components/Feedback";
+import { OneTimeSecretDialog } from "../../components/OneTimeSecretDialog";
+import { useAction, useLoad } from "../../components/useLoad";
+import { formatDateTime } from "../../validation";
+
+const STATUS_LABEL: Record<Card["status"], string> = { ACTIVE: "Đang hoạt động", DISABLED: "Chưa kích hoạt / bị khóa", REMOVED: "Đã gỡ" };
+
+export function AdminCards() {
+  const cards = useLoad(() => get<Card[]>("/admin/cards"));
+  const action = useAction();
+  const [showRemoved, setShowRemoved] = useState(false);
+  const [newPin, setNewPin] = useState<{ code: string; pin: string } | null>(null);
+
+  async function change(card: Card, work: () => Promise<unknown>, success: string) {
+    await action.run(work, success);
+    await cards.reload();
+  }
+
+  async function unblock(card: Card) {
+    if (!window.confirm(`Mở khóa thẻ ${card.studentCode}? Thẻ sẽ nhận một PIN mặc định mới và sinh viên phải đổi lại.`)) return;
+    const result = await action.run(() => post<{ defaultPin: string }>(`/admin/cards/${card.id}/unblock`), `Đã mở khóa thẻ ${card.studentCode}.`);
+    if (result) setNewPin({ code: card.studentCode, pin: result.defaultPin });
+  }
+
+  const visible = cards.data?.filter((card) => showRemoved || card.status !== "REMOVED") ?? [];
+
+  return (
+    <>
+      <PageHeading eyebrow="QUẢN TRỊ" title="Thẻ">
+        <label className="inline-check">
+          <input type="checkbox" checked={showRemoved} onChange={(e) => setShowRemoved(e.target.checked)} /> Hiện cả thẻ đã gỡ
+        </label>
+      </PageHeading>
+      <p className="hint">Cấp thẻ mới ở trang Sinh viên. Thẻ mới cấp ở trạng thái chưa kích hoạt.</p>
+      <Feedback message={action.message} />
+      {cards.error && <p className="feedback error">{cards.error}</p>}
+      <section className="panel table-wrap">
+        <table>
+          <thead><tr><th>Sinh viên</th><th>Mã thẻ</th><th>Trạng thái</th><th>Bộ đếm</th><th>Ngày cấp</th><th>Thao tác</th></tr></thead>
+          <tbody>
+            {visible.map((card) => (
+              <tr key={card.id}>
+                <td><strong className="mono">{card.studentCode}</strong><small className="block">{card.studentName}</small></td>
+                <td className="mono">{card.id}</td>
+                <td><StatusPill ok={card.status === "ACTIVE"}>{STATUS_LABEL[card.status]}</StatusPill></td>
+                <td>{card.counter}</td>
+                <td>{formatDateTime(card.createdAt)}</td>
+                <td className="button-row">
+                  {card.status === "DISABLED" && <button className="button primary" disabled={action.busy}
+                    onClick={() => void change(card, () => patch(`/admin/cards/${card.id}`, { status: "ACTIVE" }), "Đã kích hoạt thẻ.")}>Kích hoạt</button>}
+                  {card.status === "ACTIVE" && <button className="button" disabled={action.busy}
+                    onClick={() => void change(card, () => patch(`/admin/cards/${card.id}`, { status: "DISABLED" }), "Đã vô hiệu hóa thẻ.")}>Vô hiệu hóa</button>}
+                  {card.status !== "REMOVED" && <button className="button" disabled={action.busy} onClick={() => void unblock(card)}>Mở khóa</button>}
+                  {card.status !== "REMOVED" && <button className="button danger" disabled={action.busy} onClick={() => {
+                    if (window.confirm(`Gỡ thẻ của ${card.studentCode}? Applet trên thẻ sẽ bị xóa.`)) {
+                      void change(card, () => del(`/admin/cards/${card.id}`), "Đã gỡ thẻ.");
+                    }
+                  }}>Gỡ thẻ</button>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {cards.data && visible.length === 0 && <p className="empty">Chưa có thẻ nào.</p>}
+      </section>
+      <OneTimeSecretDialog
+        title={`PIN mặc định mới của ${newPin?.code ?? ""}`}
+        secret={newPin?.pin ?? null}
+        note="Thẻ đã được mở khóa. Đưa PIN này cho sinh viên; lần đăng nhập tới sinh viên phải đổi PIN."
+        onClose={() => setNewPin(null)}
+      />
+    </>
+  );
+}
