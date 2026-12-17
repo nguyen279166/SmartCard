@@ -2,7 +2,7 @@
 #   .\project.ps1 up | down | status | logs [service] | reset [-Yes]
 # From Git Bash use ./project with the same arguments.
 param(
-    [Parameter(Position = 0)][ValidateSet('up', 'down', 'status', 'logs', 'reset', 'help')][string]$Command = 'help',
+    [Parameter(Position = 0)][ValidateSet('up', 'down', 'status', 'logs', 'reset', 'seed:student', 'seed:device', 'seed:all', 'help')][string]$Command = 'help',
     [Parameter(Position = 1)][string]$Service,
     [switch]$Yes
 )
@@ -134,6 +134,23 @@ function Wait-Healthy([int]$WebPort) {
     throw "The stack did not become healthy at $url. See: ./project logs card-service. If it cannot reach the simulator, Windows Firewall may be blocking jcsw.exe from Docker (see README, Firewall)."
 }
 
+# Loads SmartCardBackend/seed/<kind>.json into the running database. The file is copied in at run
+# time, so editing it needs no image rebuild. Rows that already exist are left unchanged.
+function Invoke-Seed([string]$Kind) {
+    $file = Join-Path $root "SmartCardBackend\seed\$Kind.json"
+    if (-not (Test-Path $file)) { throw "Seed file not found: $file" }
+    $running = & docker compose --project-directory $root -f (Join-Path $root 'docker-compose.yml') ps --status running --services 2>$null
+    if (-not ($running -contains 'backend')) { throw 'The backend is not running. Start it with ./project up, then seed.' }
+    $target = "/tmp/seed-$Kind.json"
+    Write-Step "Seeding $Kind from SmartCardBackend\seed\$Kind.json"
+    Invoke-Compose cp $file "backend:$target"
+    try {
+        Invoke-Compose exec -T backend node dist/seed/seed-cli.js $Kind $target
+    } finally {
+        & docker compose --project-directory $root -f (Join-Path $root 'docker-compose.yml') exec -T -u root backend rm -f $target 2>$null | Out-Null
+    }
+}
+
 function Get-Port([hashtable]$Values, [string]$Name, [int]$Default) {
     if ($Values.ContainsKey($Name) -and $Values[$Name] -match '^\d+$') { return [int]$Values[$Name] }
     return $Default
@@ -193,6 +210,12 @@ switch ($Command) {
         if (Test-Path $imageFile) { Remove-Item $imageFile }
         Write-Step 'Database and simulator cards deleted. .env (secrets, admin seed) was kept; run ./project up.'
     }
+    'seed:student' { Invoke-Seed 'students' }
+    'seed:device' { Invoke-Seed 'devices' }
+    'seed:all' {
+        Invoke-Seed 'devices'
+        Invoke-Seed 'students'
+    }
     default {
         Write-Host 'Usage: ./project <command>'
         Write-Host '  up              start simulator + containers, wait until healthy'
@@ -200,5 +223,8 @@ switch ($Command) {
         Write-Host '  status          show containers, simulator and API health'
         Write-Host '  logs [service]  follow logs (mysql, cap-builder, card-service, backend, web)'
         Write-Host '  reset [-Yes]    delete the database and all simulator cards'
+        Write-Host '  seed:student    add students from SmartCardBackend/seed/students.json (existing ones are kept)'
+        Write-Host '  seed:device     add devices from SmartCardBackend/seed/devices.json (existing ones are kept)'
+        Write-Host '  seed:all        seed:device then seed:student'
     }
 }

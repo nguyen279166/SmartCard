@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ./project up | down | status | logs [service] | reset [--yes]
+# ./project up | down | status | logs [service] | reset [--yes] | seed:student | seed:device | seed:all
 # Thin wrapper: all logic lives in project.ps1, because the Java Card simulator runs on Windows.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

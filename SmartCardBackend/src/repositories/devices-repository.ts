@@ -14,13 +14,20 @@ export interface Device {
 
 const DEVICE_CODE = /^[A-Z0-9]{4}$/;
 
-function deviceName(value: unknown): string {
+export function deviceCode(value: unknown): string {
+  if (typeof value !== "string" || !DEVICE_CODE.test(value)) {
+    throw new AppError(400, "INVALID_DEVICE_CODE", "Mã trên thẻ phải gồm đúng 4 ký tự A-Z hoặc 0-9");
+  }
+  return value;
+}
+
+export function deviceName(value: unknown): string {
   const name = typeof value === "string" ? value.trim() : "";
   if (!name || name.length > 100) throw new AppError(400, "INVALID_NAME", "Tên thiết bị phải có từ 1 đến 100 ký tự");
   return name;
 }
 
-function deviceTotal(value: unknown): number {
+export function deviceTotal(value: unknown): number {
   if (!Number.isInteger(value) || (value as number) < 0 || (value as number) > 10_000) {
     throw new AppError(400, "INVALID_TOTAL", "Số lượng phải là số nguyên từ 0 đến 10000");
   }
@@ -44,14 +51,12 @@ export class DevicesRepository {
   }
 
   async create(input: { cardCode: unknown; name: unknown; total: unknown }): Promise<number> {
-    if (typeof input.cardCode !== "string" || !DEVICE_CODE.test(input.cardCode)) {
-      throw new AppError(400, "INVALID_DEVICE_CODE", "Mã trên thẻ phải gồm đúng 4 ký tự A-Z hoặc 0-9");
-    }
+    const cardCode = deviceCode(input.cardCode);
     const total = deviceTotal(input.total);
     try {
       const [result] = await this.db.query<any>(
         "INSERT INTO devices (card_code, name, total, available) VALUES (?, ?, ?, ?)",
-        [input.cardCode, deviceName(input.name), total, total]);
+        [cardCode, deviceName(input.name), total, total]);
       return result.insertId;
     } catch (error) {
       if (isDuplicate(error)) throw new AppError(409, "DEVICE_EXISTS", "Mã thiết bị trên thẻ đã được dùng");

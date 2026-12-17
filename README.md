@@ -49,6 +49,17 @@ khẩu admin đầu tiên (chỉ in một lần)**. Mở <http://localhost:3456>
 | `./project status` | Trạng thái container, simulator, API |
 | `./project logs [service]` | Xem log (`mysql`, `cap-builder`, `card-service`, `backend`, `web`) |
 | `./project reset` | Xóa database và toàn bộ thẻ trên simulator (hỏi xác nhận; `--yes` để bỏ qua) |
+| `./project seed:student` | Thêm sinh viên từ `SmartCardBackend/seed/students.json` |
+| `./project seed:device` | Thêm thiết bị từ `SmartCardBackend/seed/devices.json` |
+| `./project seed:all` | Chạy `seed:device` rồi `seed:student` |
+
+Lệnh `seed:*` cần stack đang chạy (`./project up`).
+- Cả file được kiểm tra theo đúng luật của API trước khi ghi: một dòng sai thì không ghi gì và
+  báo số thứ tự các dòng sai.
+- Mã đã có thì bỏ qua, không ghi đè tên hay tồn kho admin đã sửa, nên chạy lại nhiều lần vẫn an toàn.
+- Sửa file JSON xong chạy lại lệnh là được, không cần build lại image.
+- Seed chỉ tạo sinh viên, không cấp thẻ: thẻ vẫn cấp ở trang Sinh viên, vì PIN mặc định chỉ hiện
+  một lần cho admin.
 
 Bộ SDK Oracle không được đưa vào image (giấy phép không cho phân phối lại): nó chỉ được mount
 chỉ-đọc vào container lúc build CAP và lúc chạy card-service.

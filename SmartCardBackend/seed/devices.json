@@ -1,0 +1,12 @@
+[
+  { "cardCode": "OSC1", "name": "Máy hiện sóng", "total": 5 },
+  { "cardCode": "ARD1", "name": "Bộ kit Arduino", "total": 10 },
+  { "cardCode": "PSU1", "name": "Nguồn DC", "total": 4 },
+  { "cardCode": "MUL1", "name": "Đồng hồ vạn năng", "total": 12 },
+  { "cardCode": "GEN1", "name": "Máy phát xung", "total": 4 },
+  { "cardCode": "RPI4", "name": "Raspberry Pi 4", "total": 8 },
+  { "cardCode": "ESP3", "name": "Bộ kit ESP32", "total": 15 },
+  { "cardCode": "SLD1", "name": "Máy hàn thiếc", "total": 6 },
+  { "cardCode": "LOG1", "name": "Máy phân tích logic", "total": 3 },
+  { "cardCode": "BRD1", "name": "Bộ breadboard và dây cắm", "total": 20 }
+]
