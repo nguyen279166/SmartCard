@@ -62,7 +62,7 @@ public final class CardOperations {
             throw CardError.invalid("Admin key must be 16 bytes");
         }
         String aid = instanceAid(studentId);
-        if (transport.transmit(select(aid)).getSW() == 0x9000) {
+        if (isOurInstance(transport.transmit(select(aid)))) {
             throw new CardError("CARD_EXISTS", 409, "Student already has a card instance");
         }
         byte[] params = concat(ascii(studentId), ascii(defaultPin), adminKey);
@@ -146,11 +146,17 @@ public final class CardOperations {
 
     private void selectInstance(String studentId) {
         requireStudent(studentId);
-        ResponseAPDU response = transport.transmit(select(instanceAid(studentId)));
-        if (response.getSW() == 0x6A82 || response.getSW() == 0x6999) {
+        if (!isOurInstance(transport.transmit(select(instanceAid(studentId))))) {
             throw CardError.fromStatusWord(0x6A82);
         }
-        requireOk(response);
+    }
+
+    /**
+     * The simulator may answer 9000 to a SELECT of an unknown AID and leave the card manager
+     * selected; the card manager returns FCI data, while LabEquipmentApplet returns nothing.
+     */
+    private static boolean isOurInstance(ResponseAPDU selectResponse) {
+        return selectResponse.getSW() == 0x9000 && selectResponse.getData().length == 0;
     }
 
     private byte[] ok(CommandAPDU command) {
