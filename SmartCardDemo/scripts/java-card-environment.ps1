@@ -36,14 +36,3 @@ function Resolve-ToolsHome([string]$Preferred) {
     if (-not $toolsHome) { throw 'Java Card Development Kit Tools not found. Pass -ToolsHome or set JC_HOME_TOOLS.' }
     return $toolsHome
 }
-
-function Build-LabCardClient([string]$JavaHome, [string]$SimulatorHome, [string]$Workspace) {
-    $client = Join-Path $Workspace 'SmartCardClient'
-    $classes = Join-Path $client 'target\classes'
-    $jars = "$(Join-Path $SimulatorHome 'client\AMService\amservice.jar');$(Join-Path $SimulatorHome 'client\COMService\socketprovider.jar')"
-    New-Item -ItemType Directory -Force -Path $classes | Out-Null
-    & (Join-Path $JavaHome 'bin\javac.exe') --release 17 -encoding UTF-8 -cp $jars -d $classes `
-        (Join-Path $client 'src\vn\lab\smartcard\LabCardClient.java')
-    if ($LASTEXITCODE -ne 0) { throw 'Could not build the Java bridge (SmartCardClient).' }
-    return "$classes;$jars"
-}

@@ -1,0 +1,79 @@
+# Started by ./project up, which first starts the Java Card simulator (jcsw.exe) on Windows:
+# Oracle ships it for Windows only, so it runs on the host and card-service reaches it through
+# host.docker.internal. Values come from the .env file next to this one (./project up creates it).
+name: smartcard
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?run ./project up to create .env}
+      MYSQL_DATABASE: smartcard
+      MYSQL_USER: smartcard
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?run ./project up to create .env}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_ROOT_PASSWORD\" mysqladmin ping -h 127.0.0.1 -u root --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  # One-shot: compiles the applet into a CAP file with the Oracle tools mounted read-only.
+  cap-builder:
+    image: eclipse-temurin:17-jdk
+    command: ["sh", "/src/docker/build-cap.sh"]
+    volumes:
+      - ./SmartCardDemo:/src:ro
+      - ${JC_HOME_TOOLS:?run ./project up to create .env}:/opt/jcdk-tools:ro
+      - cap:/cap
+
+  card-service:
+    build:
+      context: ./SmartCardClient
+      additional_contexts:
+        jcdk-sim: ${JC_HOME_SIMULATOR:?run ./project up to create .env}
+    environment:
+      SIMULATOR_HOST: host.docker.internal
+      SIMULATOR_PORT: ${SIMULATOR_PORT:-9025}
+      CARD_SERVICE_TOKEN: ${CARD_SERVICE_TOKEN:?run ./project up to create .env}
+    # No restart policy: after a reboot the simulator is not running, so ./project up starts both.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ${JC_HOME_SIMULATOR}:/opt/jcdk-sim:ro
+      - cap:/cap:ro
+    depends_on:
+      cap-builder:
+        condition: service_completed_successfully
+
+  backend:
+    build: ./SmartCardBackend
+    environment:
+      DATABASE_URL: mysql://smartcard:${MYSQL_PASSWORD}@mysql:3306/smartcard
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?run ./project up to create .env}
+      CARD_MASTER_KEY: ${CARD_MASTER_KEY:?run ./project up to create .env}
+      CARD_SERVICE_URL: http://card-service:8085
+      CARD_SERVICE_TOKEN: ${CARD_SERVICE_TOKEN}
+      ALLOWED_HOSTS: localhost,127.0.0.1,[::1]
+    depends_on:
+      mysql:
+        condition: service_healthy
+      card-service:
+        condition: service_started
+    restart: unless-stopped
+
+  web:
+    build: ./SmartCardWeb
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3456}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  mysql-data:
+  cap:

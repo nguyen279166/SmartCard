@@ -9,7 +9,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-. (Join-Path $root '..\SmartCardBackend\scripts\java-card-environment.ps1')
+. (Join-Path $root '..\SmartCardDemo\scripts\java-card-environment.ps1')
 $JavaHome = Resolve-JavaHome $JavaHome
 $SimulatorHome = Resolve-SimulatorHome $SimulatorHome
 $sdk = "$(Join-Path $SimulatorHome 'client\AMService\amservice.jar');$(Join-Path $SimulatorHome 'client\COMService\socketprovider.jar')"

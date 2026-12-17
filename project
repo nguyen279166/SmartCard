@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# ./project up | down | status | logs [service] | reset [--yes]
+# Thin wrapper: all logic lives in project.ps1, because the Java Card simulator runs on Windows.
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+script="$here/project.ps1"
+command -v cygpath >/dev/null 2>&1 && script="$(cygpath -w "$script")"
+args=()
+for arg in "$@"; do
+  case "$arg" in
+    --yes|-y) args+=("-Yes") ;;
+    *) args+=("$arg") ;;
+  esac
+done
+exec powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$script" "${args[@]}"

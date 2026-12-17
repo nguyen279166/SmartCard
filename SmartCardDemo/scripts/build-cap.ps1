@@ -7,7 +7,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $demo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-. (Join-Path $demo '..\SmartCardBackend\scripts\java-card-environment.ps1')
+. (Join-Path $PSScriptRoot 'java-card-environment.ps1')
 $JavaHome = Resolve-JavaHome $JavaHome
 $ToolsHome = Resolve-ToolsHome $ToolsHome
 $env:JAVA_HOME = $JavaHome
