@@ -1,0 +1,45 @@
+/*
+ * Design tokens. From the design-ui dataset: style "Data-Dense Dashboard", palette "Micro SaaS"
+ * (indigo + emerald), type pairing "Friendly SaaS" (Plus Jakarta Sans, Vietnamese subset).
+ * Primary is darkened from #6366F1 to #4F46E5 so white button text reaches 4.5:1.
+ */
+:root {
+  --font-sans: "Plus Jakarta Sans Variable", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+
+  --bg: #f5f3ff;
+  --surface: #ffffff;
+  --surface-muted: #f8f9fd;
+  --text: #1e1b4b;
+  --text-muted: #64748b;
+  --border: #e0e7ff;
+  --border-strong: #c7d2fe;
+
+  --primary: #4f46e5;
+  --primary-hover: #4338ca;
+  --primary-soft: #eef2ff;
+  --primary-text: #3730a3;
+  --ring: #6366f1;
+
+  --success: #059669;
+  --success-soft: #ecfdf5;
+  --success-text: #047857;
+  --danger: #dc2626;
+  --danger-soft: #fef2f2;
+  --danger-text: #b91c1c;
+  --warning-soft: #fffbeb;
+  --warning-text: #b45309;
+
+  --sidebar: #1e1b4b;
+  --sidebar-text: #c7d2fe;
+  --sidebar-muted: #8b93c9;
+  --sidebar-active: #312e81;
+
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 16px;
+  --shadow-sm: 0 1px 2px rgb(30 27 75 / 0.05);
+  --shadow: 0 1px 3px rgb(30 27 75 / 0.06), 0 4px 16px rgb(30 27 75 / 0.04);
+  --shadow-lg: 0 24px 48px rgb(30 27 75 / 0.18);
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+}

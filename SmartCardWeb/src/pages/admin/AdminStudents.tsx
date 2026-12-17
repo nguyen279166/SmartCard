@@ -1,7 +1,7 @@
 import { FormEvent, useState } from "react";
 import { get, patch, post, query } from "../../api/client";
 import { Card, Page, Student } from "../../api/types";
-import { Feedback, PageHeading, Pager } from "../../components/Feedback";
+import { Feedback, PageHeading, Pager, StatusPill } from "../../components/Feedback";
 import { OneTimeSecretDialog } from "../../components/OneTimeSecretDialog";
 import { useAction, useLoad } from "../../components/useLoad";
 import { studentCodeError } from "../../validation";
@@ -51,7 +51,9 @@ export function AdminStudents() {
                   <tr key={student.code}>
                     <td className="mono">{student.code}</td>
                     <td>{student.fullName}</td>
-                    <td>{card ? (card.status === "ACTIVE" ? "Đang hoạt động" : "Chưa kích hoạt / bị khóa") : "Chưa có thẻ"}</td>
+                    <td>{card
+                      ? <StatusPill ok={card.status === "ACTIVE"}>{card.status === "ACTIVE" ? "Đang hoạt động" : "Chưa kích hoạt / bị khóa"}</StatusPill>
+                      : <span className="pill">Chưa có thẻ</span>}</td>
                     <td className="button-row">
                       <button className="button" onClick={() => void rename(student)}>Sửa họ tên</button>
                       {!card && <button className="button primary" disabled={action.busy} onClick={() => void issueCard(student.code)}>Cấp thẻ</button>}

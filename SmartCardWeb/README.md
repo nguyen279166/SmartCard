@@ -13,6 +13,10 @@ Khi còn dùng mật khẩu khởi tạo (admin) hoặc PIN mặc định (sinh 
 khi đổi xong. PIN mặc định do admin cấp chỉ hiện một lần trong hộp thoại và bị xóa khỏi bộ nhớ khi
 đóng. Mỗi vai trò chỉ vào được khu của mình (backend cũng kiểm lại mọi request).
 
+Giao diện: font Plus Jakarta Sans (có tiếng Việt) và JetBrains Mono cho mã SV/mã thẻ, đóng gói
+cùng app (không tải từ Google Fonts nên chạy được offline và hợp với CSP `self`); icon Lucide.
+Màu, font, bo góc, bóng đổ nằm trong `src/styles/tokens.css`; các file CSS khác chỉ dùng các biến này.
+
 ```bash
 npm ci
 npm run dev     # http://localhost:5173, /api chuyển tới http://127.0.0.1:3456 (stack đang chạy)

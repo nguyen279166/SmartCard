@@ -1,0 +1,68 @@
+.shell { min-height: 100vh; display: grid; grid-template-columns: 248px minmax(0, 1fr); }
+
+.sidebar {
+  position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 28px;
+  padding: 22px 14px 16px; background: var(--sidebar); color: #fff;
+}
+.brand { display: flex; align-items: center; gap: 12px; padding: 0 8px; font-size: 17px; font-weight: 750; letter-spacing: -0.01em; }
+.brand-mark {
+  display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 10px;
+  background: linear-gradient(135deg, #818cf8, #4f46e5); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25);
+}
+.brand-mark svg { width: 19px; height: 19px; }
+.brand small { display: block; margin-top: 2px; color: var(--sidebar-muted); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; }
+.nav-label { margin: 0 0 8px; padding: 0 12px; color: var(--sidebar-muted); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.sidebar nav { display: grid; gap: 2px; }
+.sidebar nav a, .nav-disabled {
+  display: flex; align-items: center; gap: 11px; min-height: 40px; padding: 9px 12px; border-radius: var(--radius-sm);
+  color: var(--sidebar-text); font-size: 14px; font-weight: 550; text-decoration: none;
+  transition: background-color 150ms var(--ease), color 150ms var(--ease);
+}
+.sidebar nav svg, .nav-disabled svg { width: 18px; height: 18px; flex: none; opacity: 0.85; }
+.sidebar nav a:hover { color: #fff; background: rgb(255 255 255 / 0.06); }
+.sidebar nav a[aria-current="page"] { color: #fff; background: var(--sidebar-active); box-shadow: inset 3px 0 0 #818cf8; }
+.nav-disabled { color: #5d6499; cursor: not-allowed; }
+.sidebar-footer { display: flex; align-items: center; gap: 10px; margin-top: auto; padding: 12px 8px 0; border-top: 1px solid rgb(255 255 255 / 0.08); font-size: 13px; }
+.avatar {
+  display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 50%;
+  background: #312e81; color: #e0e7ff; font-size: 12px; font-weight: 700; letter-spacing: 0.02em;
+}
+.sidebar-footer strong { display: block; overflow-wrap: anywhere; }
+.sidebar-footer small { display: block; color: var(--sidebar-muted); font-size: 12px; }
+
+.topbar {
+  position: sticky; top: 0; z-index: 5; min-height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px clamp(16px, 3vw, 36px); background: rgb(255 255 255 / 0.85); backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border);
+}
+.breadcrumb { display: flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: 13px; font-weight: 600; }
+.breadcrumb svg { width: 16px; height: 16px; }
+.content { max-width: 1280px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 36px) 40px; }
+
+.page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
+.eyebrow { margin: 0 0 6px; color: var(--primary); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; }
+.hint { margin: 8px 0 0; color: var(--text-muted); font-size: 13px; line-height: 1.55; }
+.content > .hint { margin: -10px 0 18px; }
+
+.overview-grid, .work-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin-bottom: 16px; }
+
+@media (max-width: 1000px) {
+  .shell { grid-template-columns: 76px minmax(0, 1fr); }
+  .sidebar { padding-inline: 10px; align-items: center; }
+  .sidebar .brand > span:last-child, .nav-label, .sidebar-footer div { display: none; }
+  /* Labels stay in the accessibility tree: only hidden visually. */
+  .sidebar nav a span, .nav-disabled span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .sidebar .brand { padding: 0; }
+  .sidebar nav a, .nav-disabled { justify-content: center; padding: 10px; }
+  .sidebar-footer { padding-inline: 0; justify-content: center; }
+}
+@media (max-width: 680px) {
+  .shell { display: block; }
+  .sidebar { position: static; height: auto; flex-direction: row; align-items: center; gap: 10px; padding: 10px 12px; overflow-x: auto; }
+  .sidebar nav { display: flex; gap: 4px; }
+  .sidebar-footer { display: none; }
+  .topbar { position: static; }
+  .page-heading { flex-direction: column; align-items: flex-start; }
+  .overview-grid, .work-grid { grid-template-columns: 1fr; }
+}

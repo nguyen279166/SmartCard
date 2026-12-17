@@ -1,3 +1,4 @@
+import { ArrowLeftRight, KeyRound, ShieldCheck } from "lucide-react";
 import { FormEvent, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { post } from "../api/client";
@@ -5,6 +6,7 @@ import { Me } from "../api/types";
 import { useAuth } from "../auth/AuthProvider";
 import { HOME } from "../auth/RequireRole";
 import { Feedback } from "../components/Feedback";
+import { Brand } from "../components/Layout";
 import { useAction } from "../components/useLoad";
 import { looksLikeMistypedCode, pinError, studentCodeError, studentCodeOf } from "../validation";
 
@@ -40,8 +42,21 @@ export function LoginPage() {
 
   return (
     <main className="login-page">
-      <section className="panel login-panel" aria-labelledby="login-title">
-        <p className="eyebrow">LAB CARD</p>
+      <aside className="login-brand">
+        <Brand subtitle="PHÒNG THÍ NGHIỆM" />
+        <div>
+          <h2>Mượn, trả thiết bị bằng thẻ sinh viên có chữ ký số</h2>
+          <p>Mỗi giao dịch được thẻ ký và máy chủ kiểm tra trước khi ghi sổ.</p>
+        </div>
+        <ul className="login-features">
+          <li><KeyRound aria-hidden="true" />Sinh viên đăng nhập bằng mã sinh viên và PIN thẻ</li>
+          <li><ArrowLeftRight aria-hidden="true" />Mượn và trả thiết bị, xem lịch sử ngay trên web</li>
+          <li><ShieldCheck aria-hidden="true" />Quản trị viên cấp thẻ, mở khóa và theo dõi tồn kho</li>
+        </ul>
+      </aside>
+      <div className="login-main">
+      <section className="login-panel" aria-labelledby="login-title">
+        <p className="eyebrow">CHÀO MỪNG TRỞ LẠI</p>
         <h1 id="login-title">Đăng nhập</h1>
         <form onSubmit={submit} noValidate>
           <label>Mã sinh viên hoặc tên đăng nhập
@@ -66,6 +81,7 @@ export function LoginPage() {
           <Feedback message={message} />
         </form>
       </section>
+      </div>
     </main>
   );
 }

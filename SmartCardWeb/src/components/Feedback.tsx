@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { ReactNode } from "react";
 
 export function Feedback({ message }: { message: { kind: "ok" | "error"; text: string } | null }) {
@@ -27,8 +28,8 @@ export function Pager({ page, total, pageSize, onPage }: { page: number; total: 
     <div className="pagination">
       <span>{total} dòng · trang {page}/{pages}</span>
       <div className="button-row">
-        <button className="button" disabled={page <= 1} onClick={() => onPage(page - 1)}>Trước</button>
-        <button className="button" disabled={page >= pages} onClick={() => onPage(page + 1)}>Sau</button>
+        <button className="button" disabled={page <= 1} onClick={() => onPage(page - 1)}><ChevronLeft aria-hidden="true" />Trước</button>
+        <button className="button" disabled={page >= pages} onClick={() => onPage(page + 1)}>Sau<ChevronRight aria-hidden="true" /></button>
       </div>
     </div>
   );

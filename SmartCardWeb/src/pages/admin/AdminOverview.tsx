@@ -1,3 +1,4 @@
+import { ArrowLeftRight, CreditCard, LucideIcon, Users } from "lucide-react";
 import { Link } from "react-router-dom";
 import { get } from "../../api/client";
 import { Overview } from "../../api/types";
@@ -18,9 +19,9 @@ export function AdminOverview() {
         <>
           <p><StatusPill ok={data.cardService}>{data.cardService ? "Trình mô phỏng thẻ đang chạy" : "Trình mô phỏng thẻ chưa chạy"}</StatusPill></p>
           <div className="metrics">
-            <Metric label="Sinh viên" value={data.students} />
-            <Metric label="Thẻ đang hoạt động" value={data.cards.ACTIVE} hint={`${data.cards.DISABLED} thẻ chưa kích hoạt / bị khóa`} />
-            <Metric label="Thiết bị đang cho mượn" value={data.devicesOnLoan} />
+            <Metric icon={Users} label="Sinh viên" value={data.students} />
+            <Metric icon={CreditCard} tone="mint" label="Thẻ đang hoạt động" value={data.cards.ACTIVE} hint={`${data.cards.DISABLED} thẻ chưa kích hoạt / bị khóa`} />
+            <Metric icon={ArrowLeftRight} tone="amber" label="Thiết bị đang cho mượn" value={data.devicesOnLoan} />
           </div>
           <div className="work-grid">
             <section className="panel" aria-labelledby="locked-title">
@@ -53,9 +54,10 @@ export function AdminOverview() {
   );
 }
 
-function Metric({ label, value, hint }: { label: string; value: number; hint?: string }) {
+function Metric({ icon: Icon, tone, label, value, hint }: { icon: LucideIcon; tone?: "mint" | "amber"; label: string; value: number; hint?: string }) {
   return (
     <div className="metric">
+      <span className={tone ? `icon-tile ${tone}` : "icon-tile"} aria-hidden="true"><Icon /></span>
       <div><span>{label}</span><strong>{value}</strong>{hint && <span>{hint}</span>}</div>
     </div>
   );
