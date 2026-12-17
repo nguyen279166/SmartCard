@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from "react";
+import { MailNotice } from "../api/types";
 
 /**
  * Shows a default PIN exactly once. The PIN lives only in the caller's state; closing calls
  * onClose, which must clear it, so the dialog cannot be reopened with the same PIN.
  */
-export function OneTimeSecretDialog({ title, secret, note, onClose }: {
+export function OneTimeSecretDialog({ title, secret, note, mail, onClose }: {
   title: string;
   secret: string | null;
   note: string;
+  mail?: MailNotice | null;
   onClose(): void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -30,6 +32,8 @@ export function OneTimeSecretDialog({ title, secret, note, onClose }: {
       </div>
       <p className="hint">{note}</p>
       <p className="secret" aria-label="PIN mặc định">{secret}</p>
+      {mail?.queued && <p className="feedback">PIN và thông tin thẻ đang được gửi tới <strong>{mail.email}</strong>.</p>}
+      {mail && !mail.queued && <p className="feedback error" role="status">{mail.warning}</p>}
       <p className="feedback pending">PIN chỉ hiện một lần. Đóng hộp thoại là không xem lại được.</p>
       <div className="button-row">
         <button className="button" onClick={async () => {

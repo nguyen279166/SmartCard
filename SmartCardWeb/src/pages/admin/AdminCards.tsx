@@ -1,10 +1,22 @@
 import { useState } from "react";
 import { del, get, patch, post } from "../../api/client";
-import { Card } from "../../api/types";
+import { Card, CardMail, MailNotice } from "../../api/types";
 import { Feedback, PageHeading, StatusPill } from "../../components/Feedback";
 import { OneTimeSecretDialog } from "../../components/OneTimeSecretDialog";
 import { useAction, useLoad } from "../../components/useLoad";
 import { formatDateTime } from "../../validation";
+
+function MailState({ mail }: { mail: CardMail | null | undefined }) {
+  if (!mail) return <span className="pill">Không gửi</span>;
+  if (mail.status === "SENT") return <span className="pill good" title={mail.email}>Đã gửi</span>;
+  if (mail.status === "PENDING") return <span className="pill" title={mail.email}>Đang gửi</span>;
+  return (
+    <>
+      <span className="pill bad" title={mail.email}>Chưa gửi được</span>
+      <small className="block mail-error" title={mail.error ?? ""}>{mail.error}</small>
+    </>
+  );
+}
 
 const STATUS_LABEL: Record<Card["status"], string> = { ACTIVE: "Đang hoạt động", DISABLED: "Đã vô hiệu hóa", REMOVED: "Đã gỡ" };
 
@@ -12,7 +24,7 @@ export function AdminCards() {
   const cards = useLoad(() => get<Card[]>("/admin/cards"));
   const action = useAction();
   const [showRemoved, setShowRemoved] = useState(false);
-  const [newPin, setNewPin] = useState<{ code: string; pin: string } | null>(null);
+  const [newPin, setNewPin] = useState<{ code: string; pin: string; mail: MailNotice } | null>(null);
 
   async function change(card: Card, work: () => Promise<unknown>, success: string) {
     await action.run(work, success);
@@ -21,8 +33,9 @@ export function AdminCards() {
 
   async function unblock(card: Card) {
     if (!window.confirm(`Mở khóa thẻ ${card.studentCode}? Thẻ sẽ nhận một PIN mặc định mới và sinh viên phải đổi lại.`)) return;
-    const result = await action.run(() => post<{ defaultPin: string }>(`/admin/cards/${card.id}/unblock`), `Đã mở khóa thẻ ${card.studentCode}.`);
-    if (result) setNewPin({ code: card.studentCode, pin: result.defaultPin });
+    const result = await action.run(() => post<{ defaultPin: string; mail: MailNotice }>(`/admin/cards/${card.id}/unblock`), `Đã mở khóa thẻ ${card.studentCode}.`);
+    if (result) setNewPin({ code: card.studentCode, pin: result.defaultPin, mail: result.mail });
+    await cards.reload();
   }
 
   const visible = cards.data?.filter((card) => showRemoved || card.status !== "REMOVED") ?? [];
@@ -39,7 +52,7 @@ export function AdminCards() {
       {cards.error && <p className="feedback error">{cards.error}</p>}
       <section className="panel table-wrap">
         <table>
-          <thead><tr><th>Sinh viên</th><th>Mã thẻ</th><th>Trạng thái</th><th>Bộ đếm</th><th>Ngày cấp</th><th>Thao tác</th></tr></thead>
+          <thead><tr><th>Sinh viên</th><th>Mã thẻ</th><th>Trạng thái</th><th>Bộ đếm</th><th>Ngày cấp</th><th>Email</th><th>Thao tác</th></tr></thead>
           <tbody>
             {visible.map((card) => (
               <tr key={card.id}>
@@ -48,6 +61,7 @@ export function AdminCards() {
                 <td><StatusPill ok={card.status === "ACTIVE"}>{STATUS_LABEL[card.status]}</StatusPill></td>
                 <td>{card.counter}</td>
                 <td>{formatDateTime(card.createdAt)}</td>
+                <td><MailState mail={card.mail} /></td>
                 <td className="button-row">
                   {card.status === "DISABLED" && <button className="button primary" disabled={action.busy}
                     onClick={() => void change(card, () => patch(`/admin/cards/${card.id}`, { status: "ACTIVE" }), "Đã bật lại thẻ.")}>Bật lại</button>}
@@ -69,6 +83,7 @@ export function AdminCards() {
       <OneTimeSecretDialog
         title={`PIN mặc định mới của ${newPin?.code ?? ""}`}
         secret={newPin?.pin ?? null}
+        mail={newPin?.mail}
         note="Thẻ đã được mở khóa. Đưa PIN này cho sinh viên; lần đăng nhập tới sinh viên phải đổi PIN."
         onClose={() => setNewPin(null)}
       />

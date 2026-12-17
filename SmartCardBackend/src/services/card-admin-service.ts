@@ -4,10 +4,18 @@ import { Db, inTransaction } from "../db/pool";
 import { RowDataPacket } from "mysql2/promise";
 import { AppError } from "../errors";
 import { KeyedMutex } from "../auth/rate-limit";
+import { cancelPendingMails, CardMailKind, CardMailOutbox, studentEmail } from "../mail/card-mail-outbox";
 import { Card, CardsRepository } from "../repositories/cards-repository";
 import { LoginAttemptsRepository } from "../repositories/login-attempts-repository";
 import { StudentsRepository } from "../repositories/students-repository";
 import { TransactionsRepository } from "../repositories/transactions-repository";
+
+/** Where the default PIN will be mailed; a warning, never an error, when it will not be. */
+export interface MailNotice {
+  email: string;
+  queued: boolean;
+  warning: string | null;
+}
 
 /** Issue, unblock and remove cards: the steps that touch both the card service and the database. */
 export class CardAdminService {
@@ -19,6 +27,8 @@ export class CardAdminService {
     private readonly card: CardGateway,
     private readonly masterKey: Buffer,
     private readonly studentLocks: KeyedMutex,
+    /** null when SMTP is not configured: no mail is queued. */
+    private readonly mailOutbox: CardMailOutbox | null = null,
   ) {
     this.cards = new CardsRepository(db);
     this.attempts = new LoginAttemptsRepository(db);
@@ -29,11 +39,11 @@ export class CardAdminService {
    * card's admin key, then records it as ACTIVE: the default PIN already guards it. The PIN is
    * returned once and never stored.
    */
-  issue(studentCode: string): Promise<{ card: Card; defaultPin: string }> {
+  issue(studentCode: string): Promise<{ card: Card; defaultPin: string; mail: MailNotice }> {
     return this.studentLocks.run(studentCode, () => this.issueLocked(studentCode));
   }
 
-  private async issueLocked(studentCode: string): Promise<{ card: Card; defaultPin: string }> {
+  private async issueLocked(studentCode: string): Promise<{ card: Card; defaultPin: string; mail: MailNotice }> {
     if (!(await new StudentsRepository(this.db).get(studentCode))) {
       throw new AppError(404, "STUDENT_NOT_FOUND", "Không tìm thấy sinh viên");
     }
@@ -63,17 +73,18 @@ export class CardAdminService {
       await this.card.remove(studentCode).catch(() => undefined);
       throw error;
     }
-    return { card: (await this.cards.get(id))!, defaultPin };
+    const mail = await this.queueMail(id, studentCode, "ISSUED", defaultPin);
+    return { card: (await this.cards.get(id))!, defaultPin, mail };
   }
 
   /** Clears a PIN block with the card's admin key and sets a new default PIN the student must change. */
-  async unblock(cardId: string): Promise<{ defaultPin: string }> {
+  async unblock(cardId: string): Promise<{ defaultPin: string; mail: MailNotice }> {
     const card = await this.inUse(cardId);
     return this.studentLocks.run(card.studentCode, async () => {
       const defaultPin = newDefaultPin();
       await this.card.unblock(card.studentCode, cardAdminKey(this.masterKey, card.studentCode), defaultPin);
       await this.attempts.reset(card.studentCode);
-      return { defaultPin };
+      return { defaultPin, mail: await this.queueMail(card.id, card.studentCode, "PIN_RESET", defaultPin) };
     });
   }
 
@@ -98,6 +109,7 @@ export class CardAdminService {
         throw new AppError(409, "CARD_HOLDING", `Thẻ còn đang mượn: ${loans.map((loan) => loan.cardCode).join(", ")}. Hãy thu hồi thiết bị trước.`);
       }
       await connection.query("UPDATE cards SET status = 'DISABLED' WHERE id = ?", [cardId]);
+      await cancelPendingMails(connection, cardId, "Thẻ đã gỡ trước khi gửi thư");
       return { studentCode: rows[0].student_code as string };
     });
     try {
@@ -106,6 +118,24 @@ export class CardAdminService {
       if (!(error instanceof AppError && error.code === "CARD_NOT_FOUND")) throw error;
     }
     await this.cards.markRemoved(cardId);
+  }
+
+  /**
+   * Only writes the mail to the outbox (one insert); the background job sends it. Any problem here
+   * is reported as a warning so it can never undo or fail the card operation itself.
+   */
+  private async queueMail(cardId: string, studentCode: string, kind: CardMailKind, pin: string): Promise<MailNotice> {
+    const email = studentEmail(studentCode);
+    if (!this.mailOutbox) {
+      return { email, queued: false, warning: `Chưa cấu hình SMTP nên không gửi thư tới ${email}. Hãy đưa PIN cho sinh viên.` };
+    }
+    try {
+      await this.mailOutbox.enqueue(cardId, studentCode, kind, pin);
+      return { email, queued: true, warning: null };
+    } catch (error) {
+      console.warn(`Could not queue the card mail for ${email}: ${error instanceof Error ? error.message : error}`);
+      return { email, queued: false, warning: `Không xếp được thư tới ${email}. Hãy đưa PIN cho sinh viên.` };
+    }
   }
 
   private async inUse(cardId: string): Promise<Card> {

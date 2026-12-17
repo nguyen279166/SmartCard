@@ -45,7 +45,8 @@ export function adminRoutes(ctx: AppContext): Router {
   });
 
   router.get("/cards", async (_req, res) => {
-    res.json(await ctx.cards.list());
+    const [cards, mails] = await Promise.all([ctx.cards.list(), ctx.mailOutbox.latestByCard()]);
+    res.json(cards.map((card) => ({ ...card, mail: mails.get(card.id) ?? null })));
   });
 
   router.patch("/cards/:id", async (req, res) => {

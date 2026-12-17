@@ -177,6 +177,7 @@ switch ($Command) {
         Wait-Healthy $webPort
         Write-Host ''
         Write-Host "SmartCard is running at http://localhost:$webPort" -ForegroundColor Green
+        if (-not $values['SMTP_HOST']) { Write-Host "Card mails (Mailpit inbox): http://localhost:$(Get-Port $values 'MAIL_UI_PORT' 8025)" }
         Write-Host "Admin login: $($values['ADMIN_USERNAME'])"
         if ($newPassword) {
             Write-Host "First admin password (shown once, change it at first login): $newPassword" -ForegroundColor Yellow

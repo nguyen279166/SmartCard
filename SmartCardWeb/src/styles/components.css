@@ -115,3 +115,6 @@ dialog .button-row { justify-content: flex-end; margin-top: 20px; }
   .table-wrap, .pagination { margin-inline: -16px; }
   .search-label { max-width: none; }
 }
+
+/* Card mail failure reason under its pill: long SMTP messages are cut, the full text is in the title. */
+.mail-error { max-width: 220px; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; color: var(--danger-text); }

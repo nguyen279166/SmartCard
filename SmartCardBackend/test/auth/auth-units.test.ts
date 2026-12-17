@@ -83,3 +83,20 @@ test("config refuses weak or missing secrets", () => {
   assert.throws(() => loadConfig({ ...base, ADMIN_USERNAME: "ad min" }), /ADMIN_USERNAME/);
   assert.equal(loadConfig({ ...base, ADMIN_USERNAME: "lab-admin" }).adminUsername, "lab-admin");
 });
+
+test("mail config: off without SMTP_HOST, TLS required except for a local catcher, sane poll interval", () => {
+  const base = {
+    DATABASE_URL: "mysql://x", ADMIN_PASSWORD: "long-enough-pass", CARD_SERVICE_URL: "http://card/",
+    CARD_SERVICE_TOKEN: "t".repeat(24), CARD_MASTER_KEY: "ab".repeat(32),
+  };
+  assert.equal(loadConfig(base).mail, null);
+  assert.equal(loadConfig(base).mailEnabled, false);
+  assert.equal(loadConfig({ ...base, SMTP_HOST: "  " }).mail, null);
+  const real = loadConfig({ ...base, SMTP_HOST: "smtp.actvn.edu.vn", SMTP_PORT: "", MAIL_POLL_SECONDS: "" }).mail!;
+  assert.deepEqual([real.port, real.pollMs, real.requireTls], [587, 5000, true], "empty values fall back to defaults");
+  assert.equal(loadConfig({ ...base, SMTP_HOST: "mailpit", SMTP_PORT: "1025" }).mail!.requireTls, false);
+  assert.equal(loadConfig({ ...base, SMTP_HOST: "smtp.actvn.edu.vn", SMTP_REQUIRE_TLS: "false" }).mail!.requireTls, false);
+  assert.equal(loadConfig({ ...base, SMTP_HOST: "smtp.actvn.edu.vn", SMTP_SECURE: "true" }).mail!.requireTls, false, "implicit TLS needs no STARTTLS");
+  assert.throws(() => loadConfig({ ...base, SMTP_HOST: "h", MAIL_POLL_SECONDS: "999999999" }), /MAIL_POLL_SECONDS/);
+  assert.throws(() => loadConfig({ ...base, SMTP_HOST: "h", SMTP_PORT: "70000" }), /SMTP_PORT/);
+});

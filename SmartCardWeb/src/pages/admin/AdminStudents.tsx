@@ -1,6 +1,6 @@
 import { FormEvent, useState } from "react";
 import { get, patch, post, query } from "../../api/client";
-import { Card, Page, Student } from "../../api/types";
+import { Card, MailNotice, Page, Student } from "../../api/types";
 import { Feedback, PageHeading, Pager, StatusPill } from "../../components/Feedback";
 import { OneTimeSecretDialog } from "../../components/OneTimeSecretDialog";
 import { useAction, useLoad } from "../../components/useLoad";
@@ -12,13 +12,13 @@ export function AdminStudents() {
   const students = useLoad(() => get<Page<Student>>(`/admin/students${query({ search, page })}`), `${search}|${page}`);
   const cards = useLoad(() => get<Card[]>("/admin/cards"));
   const action = useAction();
-  const [issued, setIssued] = useState<{ code: string; pin: string } | null>(null);
+  const [issued, setIssued] = useState<{ code: string; pin: string; mail: MailNotice } | null>(null);
   const liveCard = (code: string) => cards.data?.find((card) => card.studentCode === code && card.status !== "REMOVED");
 
   async function issueCard(code: string) {
-    const result = await action.run(() => post<{ card: Card; defaultPin: string }>(`/admin/students/${code}/card`),
+    const result = await action.run(() => post<{ card: Card; defaultPin: string; mail: MailNotice }>(`/admin/students/${code}/card`),
       `Đã cấp thẻ cho ${code}. Thẻ dùng được ngay.`);
-    if (result) setIssued({ code, pin: result.defaultPin });
+    if (result) setIssued({ code, pin: result.defaultPin, mail: result.mail });
     await cards.reload();
   }
 
@@ -70,6 +70,7 @@ export function AdminStudents() {
       <OneTimeSecretDialog
         title={`PIN mặc định của ${issued?.code ?? ""}`}
         secret={issued?.pin ?? null}
+        mail={issued?.mail}
         note="Đưa PIN này cho sinh viên. Lần đăng nhập đầu tiên sinh viên phải đổi PIN."
         onClose={() => setIssued(null)}
       />

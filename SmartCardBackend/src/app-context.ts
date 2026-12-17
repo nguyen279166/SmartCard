@@ -10,6 +10,7 @@ import { DevicesRepository } from "./repositories/devices-repository";
 import { LoginAttemptsRepository } from "./repositories/login-attempts-repository";
 import { StudentsRepository } from "./repositories/students-repository";
 import { TransactionsRepository } from "./repositories/transactions-repository";
+import { CardMailOutbox, outboxKey } from "./mail/card-mail-outbox";
 import { CardAdminService } from "./services/card-admin-service";
 
 /** Everything the routes share; built once per app so tests can supply their own pieces. */
@@ -28,11 +29,13 @@ export interface AppContext {
   devices: DevicesRepository;
   transactions: TransactionsRepository;
   attempts: LoginAttemptsRepository;
+  mailOutbox: CardMailOutbox;
   cardAdmin: CardAdminService;
 }
 
 export function buildContext(db: Db, card: CardGateway, config: AppConfig): AppContext {
   const studentLocks = new KeyedMutex();
+  const mailOutbox = new CardMailOutbox(db, outboxKey(config.cardMasterKey));
   return {
     db, card, config,
     sessions: new SessionStore(config.sessionTtlMs, { secureCookie: config.cookieSecure }),
@@ -45,6 +48,8 @@ export function buildContext(db: Db, card: CardGateway, config: AppConfig): AppC
     devices: new DevicesRepository(db),
     transactions: new TransactionsRepository(db),
     attempts: new LoginAttemptsRepository(db),
-    cardAdmin: new CardAdminService(db, card, config.cardMasterKey, studentLocks),
+    mailOutbox,
+    cardAdmin: new CardAdminService(db, card, config.cardMasterKey, studentLocks,
+      config.mailEnabled ? mailOutbox : null),
   };
 }

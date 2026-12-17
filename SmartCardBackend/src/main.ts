@@ -9,6 +9,8 @@ import { CardServiceClient } from "./card/card-service-client";
 import { loadConfig } from "./config";
 import { migrate } from "./db/migrate";
 import { createPool, waitForDatabase } from "./db/pool";
+import { CardMailJob } from "./mail/card-mail-job";
+import { smtpTransport } from "./mail/smtp-transport";
 import { AdminsRepository } from "./repositories/admins-repository";
 
 /** First start: creates the admin from ADMIN_USERNAME/ADMIN_PASSWORD, who must change it at first login. */
@@ -30,6 +32,19 @@ async function main(): Promise<void> {
   if (applied.length) console.log(`Applied migrations: ${applied.join(", ")}`);
   const context = buildContext(db, new CardServiceClient(config.cardServiceUrl, config.cardServiceToken), config);
   await seedAdmin(context.admins, config.adminUsername, config.adminPassword);
+  const mailJob = config.mail
+    ? new CardMailJob(context.mailOutbox, smtpTransport(config.mail),
+      { intervalMs: config.mail.pollMs, maxAttempts: 5, publicUrl: config.mail.publicUrl, log: console })
+    : null;
+  if (mailJob) {
+    mailJob.start();
+    console.log(`Card mail job: every ${config.mail!.pollMs / 1000}s via ${config.mail!.host}:${config.mail!.port}`);
+    if (config.mail!.host === "mailpit") {
+      console.warn("Card mails go to the local Mailpit catcher (http://localhost:8025), not to students. Set SMTP_* in .env to send them.");
+    }
+  } else {
+    console.warn("SMTP_HOST is not set: card mails are not sent; admins hand the default PIN over themselves.");
+  }
 
   const app = createApp(context);
   // Outside Docker the backend can serve the built SPA itself (STATIC_DIR=../SmartCardWeb/dist).
@@ -41,7 +56,10 @@ async function main(): Promise<void> {
   const server = app.listen(config.port, process.env.BIND_HOST ?? "127.0.0.1", () => {
     console.log(`Backend listening on ${process.env.BIND_HOST ?? "127.0.0.1"}:${config.port}`);
   });
-  const stop = () => server.close(() => db.end().finally(() => process.exit(0)));
+  const stop = () => {
+    mailJob?.stop();
+    server.close(() => db.end().finally(() => process.exit(0)));
+  };
   process.on("SIGTERM", stop);
   process.on("SIGINT", stop);
 }

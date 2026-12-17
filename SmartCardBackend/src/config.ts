@@ -12,6 +12,23 @@ export interface AppConfig {
   /** Consecutive wrong PINs before a student code is locked until an admin unblocks the card. */
   studentLock: { maxFailures: number };
   adminLock: { maxFailures: number; lockMs: number };
+  /** Queue a mail with the card details for the student when a card is issued or its PIN reset. */
+  mailEnabled?: boolean;
+}
+
+/** SMTP settings for the card mail job; null when SMTP_HOST is not set. */
+export interface MailConfig {
+  host: string;
+  port: number;
+  secure: boolean;
+  /** Refuse to send unless the server upgrades to TLS (STARTTLS); the mail carries a PIN. */
+  requireTls: boolean;
+  user?: string;
+  pass?: string;
+  from: string;
+  /** Address of the web app, written in the mail. */
+  publicUrl: string;
+  pollMs: number;
 }
 
 export interface ServerConfig extends AppConfig {
@@ -21,6 +38,7 @@ export interface ServerConfig extends AppConfig {
   adminPassword: string;
   cardServiceUrl: string;
   cardServiceToken: string;
+  mail: MailConfig | null;
 }
 
 export const DEFAULT_LOCKS = {
@@ -40,6 +58,35 @@ export function masterKey(value: string): Buffer {
     throw new Error("CARD_MASTER_KEY must be 64 to 128 hex characters (32 to 64 random bytes)");
   }
   return Buffer.from(value, "hex");
+}
+
+/** Hosts that only catch mail locally (Mailpit in compose, or one on this machine): no TLS needed. */
+const LOCAL_MAIL_HOSTS = new Set(["mailpit", "localhost", "127.0.0.1", "::1"]);
+
+/** Empty strings from compose (`${X:-}`) count as unset. */
+const setting = (env: NodeJS.ProcessEnv, name: string) => env[name]?.trim() || undefined;
+
+function mailConfig(env: NodeJS.ProcessEnv): MailConfig | null {
+  const host = setting(env, "SMTP_HOST");
+  if (!host) return null;
+  const port = Number(setting(env, "SMTP_PORT") ?? 587);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("SMTP_PORT must be a TCP port");
+  const pollSeconds = Number(setting(env, "MAIL_POLL_SECONDS") ?? 5);
+  // setInterval treats anything above ~24.8 days as 1 ms, so keep it to an hour.
+  if (!Number.isFinite(pollSeconds) || pollSeconds < 1 || pollSeconds > 3600) {
+    throw new Error("MAIL_POLL_SECONDS must be between 1 and 3600");
+  }
+  const secure = setting(env, "SMTP_SECURE") === "true";
+  const requireTlsSetting = setting(env, "SMTP_REQUIRE_TLS");
+  return {
+    host, port, secure,
+    requireTls: !secure && (requireTlsSetting ? requireTlsSetting === "true" : !LOCAL_MAIL_HOSTS.has(host.toLowerCase())),
+    user: setting(env, "SMTP_USER"),
+    pass: env.SMTP_PASSWORD || undefined,
+    from: setting(env, "MAIL_FROM") ?? "Lab Card <no-reply@actvn.edu.vn>",
+    publicUrl: (setting(env, "PUBLIC_URL") ?? `http://localhost:${setting(env, "WEB_PORT") ?? 3456}`).replace(/\/+$/, ""),
+    pollMs: pollSeconds * 1000,
+  };
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
@@ -66,6 +113,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     allowedHosts: (env.ALLOWED_HOSTS ?? "localhost,127.0.0.1,[::1]").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean),
     sessionTtlMs: 15 * 60_000,
     cookieSecure: env.COOKIE_SECURE === "true",
+    mail: mailConfig(env),
+    mailEnabled: Boolean(setting(env, "SMTP_HOST")),
     ...DEFAULT_LOCKS,
   };
 }

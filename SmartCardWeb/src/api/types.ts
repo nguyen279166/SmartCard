@@ -18,6 +18,21 @@ export interface Student {
 
 export type CardStatus = "ACTIVE" | "DISABLED" | "REMOVED";
 
+/** The latest card mail (default PIN and card details) the background job sends to the student. */
+export interface CardMail {
+  status: "PENDING" | "SENT" | "FAILED";
+  email: string;
+  error: string | null;
+  updatedAt: string;
+}
+
+/** Returned when a card is issued or unblocked: where the PIN is mailed, or why it is not. */
+export interface MailNotice {
+  email: string;
+  queued: boolean;
+  warning: string | null;
+}
+
 export interface Card {
   id: string;
   studentCode: string;
@@ -28,6 +43,8 @@ export interface Card {
   status: CardStatus;
   createdAt: string;
   removedAt: string | null;
+  /** In the card list only; null when no mail was queued for this card. */
+  mail?: CardMail | null;
 }
 
 export interface Device {

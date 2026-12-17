@@ -14,6 +14,7 @@ API Express 5 + TypeScript. Lưu sinh viên, thẻ, thiết bị và sổ giao d
 | `src/card/` | Client HTTP của card-service, dẫn xuất khóa admin từng thẻ, kiểm chữ ký giao dịch |
 | `src/services/` | Cấp/gỡ/mở khóa thẻ; mượn/trả trong transaction có khóa dòng |
 | `src/routes/` | `/api/admin/*`, `/api/student/*`, đăng nhập/đăng xuất |
+| `src/mail/` | Hàng đợi thư thẻ (`card_mails`, PIN mã hóa bằng khóa dẫn xuất từ `CARD_MASTER_KEY`), job gửi định kỳ, nội dung thư, SMTP qua nodemailer |
 | `src/seed/`, `seed/` | Nạp dữ liệu mẫu từ `seed/*.json` (`./project seed:*`); ngoài Docker: `npx tsx src/seed/seed-cli.ts students seed/students.json` |
 
 ## Bảo mật chính

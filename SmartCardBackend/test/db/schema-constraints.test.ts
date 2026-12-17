@@ -13,7 +13,7 @@ const insertStudent = (code: string, name = "Nguyễn An") =>
 test("migrations are recorded and a rerun applies nothing", async () => {
   assert.deepEqual(await migrate(t.url), []);
   const [rows] = await t.db.query<any[]>("SELECT version FROM schema_migrations ORDER BY version");
-  assert.deepEqual(rows.map((row) => row.version), ["001_init.sql", "002_seed_devices.sql"]);
+  assert.deepEqual(rows.map((row) => row.version), ["001_init.sql", "002_seed_devices.sql", "003_card_mails.sql"]);
 });
 
 test("student code must be CT, DT or AT followed by 6 digits, case-sensitive", async () => {
@@ -49,4 +49,17 @@ test("device stock cannot exceed total and codes are 4 upper-case characters", a
 test("seeded devices exist with full stock", async () => {
   const [rows] = await t.db.query<any[]>("SELECT card_code, total, available FROM devices ORDER BY card_code");
   assert.deepEqual(rows.map((row) => [row.card_code, row.total === row.available]), [["ARD1", true], ["OSC1", true], ["PSU1", true]]);
+});
+
+test("a card mail holds the sealed PIN only while it is pending", async () => {
+  await insertStudent("AT333333");
+  await t.db.query("INSERT INTO cards (id, student_code, instance_aid, public_key) VALUES ('CARD-00000000000M', 'AT333333', 'AID', ?)",
+    ["04".padEnd(130, "c")]);
+  const mail = (status: string, pin: Buffer | null) => t.db.query(
+    "INSERT INTO card_mails (card_id, email, kind, pin_sealed, status) VALUES ('CARD-00000000000M', 'at333333@actvn.edu.vn', 'ISSUED', ?, ?)",
+    [pin, status]);
+  await mail("PENDING", Buffer.alloc(34, 1));
+  await assert.rejects(mail("PENDING", null), /card_mails_pin_only_while_pending/);
+  await assert.rejects(mail("SENT", Buffer.alloc(34, 1)), /card_mails_pin_only_while_pending/);
+  await mail("SENT", null);
 });

@@ -16,6 +16,7 @@ Trình duyệt ── http://localhost:3456 ──► web (nginx: SPA + /api)
                                            │
                                            ▼
                                         backend (Express) ──► mysql
+                                           │  └─ job gửi thư ──► mailpit (SMTP; hộp thư http://localhost:8025)
                                            │  X-Service-Token
                                            ▼
                                         card-service (Java)
@@ -87,8 +88,18 @@ simulator thì không: chạy `./project up`.
 1. **Quản trị viên** đăng nhập bằng `admin` + mật khẩu in ra lúc `up`, bị buộc đổi mật khẩu ngay.
 2. Thêm sinh viên với mã đúng dạng `CT`/`DT`/`AT` + 6 chữ số (ví dụ `CT050123`; kiểm ở cả API và
    ràng buộc `CHECK` của MySQL), bấm **Cấp thẻ**: applet được cài lên simulator kèm mã SV, một
-   **PIN mặc định 6 số** (hiện một lần duy nhất, máy chủ không lưu) và khóa admin riêng của thẻ.
+   **PIN mặc định 6 số** (hiện một lần cho admin) và khóa admin riêng của thẻ.
    Thẻ dùng được ngay; trang **Thẻ** có nút **Vô hiệu hóa** / **Bật lại** khi sinh viên báo mất thẻ.
+   Một job chạy nền trong backend (5 giây một lần) gửi thư tới `<mã SV viết thường>@actvn.edu.vn`,
+   kèm mã SV, mã thẻ, ngày cấp và PIN mặc định; mở khóa thẻ cũng gửi thư với PIN mới.
+   - Cấp thẻ chỉ ghi thư vào hàng đợi (bảng `card_mails`), không chờ máy chủ thư.
+   - PIN trong hàng đợi được mã hóa AES-256-GCM, và bị xóa ngay khi thư gửi xong hoặc bị bỏ.
+   - Gửi không được thì chỉ là **cảnh báo**: cột **Email** ở trang Thẻ ghi lý do, log backend có
+     dòng cảnh báo, thẻ vẫn cấp bình thường. Lỗi 5xx (ví dụ hộp thư không tồn tại) dừng ngay; lỗi
+     tạm thời được thử lại tối đa 5 lần, lùi dần.
+   - Mặc định thư rơi vào **Mailpit** (http://localhost:8025), không ra ngoài. Muốn gửi thật thì
+     đặt `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` trong `.env` (xem
+     `.env.example`) rồi chạy `./project up`.
 3. **Sinh viên** đăng nhập bằng mã SV + PIN mặc định, bị buộc đổi PIN (thẻ cũng tự chặn mọi
    thao tác tới khi đổi). Sau đó mượn/trả thiết bị, xem và sửa hồ sơ mã hóa trên thẻ, xem lịch sử.
 4. Nhập sai PIN **2 lần liên tiếp** thì mã SV bị dừng đăng nhập (thẻ khóa ở lần sai thứ 3, nên

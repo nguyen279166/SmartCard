@@ -58,11 +58,28 @@ services:
       CARD_SERVICE_URL: http://card-service:8085
       CARD_SERVICE_TOKEN: ${CARD_SERVICE_TOKEN}
       ALLOWED_HOSTS: localhost,127.0.0.1,[::1]
+      # Card mails: Mailpit catches them by default; set SMTP_* in .env for a real server.
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_REQUIRE_TLS: ${SMTP_REQUIRE_TLS:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-Lab Card <no-reply@actvn.edu.vn>}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:${WEB_PORT:-3456}}
     depends_on:
       mysql:
         condition: service_healthy
       card-service:
         condition: service_started
+    restart: unless-stopped
+
+  # Local mail catcher: every card mail lands here, nothing leaves the machine.
+  # Inbox at http://localhost:8025 (loopback only).
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "127.0.0.1:${MAIL_UI_PORT:-8025}:8025"
     restart: unless-stopped
 
   web:
