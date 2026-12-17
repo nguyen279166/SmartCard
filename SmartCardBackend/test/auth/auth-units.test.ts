@@ -9,7 +9,7 @@ const admin = { role: "ADMIN" as const, adminId: 1, username: "admin", mustChang
 
 test("sessions expire after the TTL and each use slides the expiry", () => {
   let now = 0;
-  const store = new SessionStore(1_000, () => now);
+  const store = new SessionStore(1_000, { now: () => now });
   const token = store.create(admin);
   now = 900;
   assert.ok(store.get(token), "used before expiry");

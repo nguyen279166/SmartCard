@@ -23,6 +23,8 @@ export class FakeCardGateway implements CardGateway {
   up = true;
   /** Replace the next signature with garbage, to test that the backend checks it. */
   forgeNextSignature = false;
+  /** Makes borrow slow, to hold the student's lock while something else races it. */
+  borrowDelayMs = 0;
 
   async install(studentCode: string, defaultPin: string, adminKeyHex: string) {
     if (this.cards.has(studentCode)) throw fail(409, "CARD_EXISTS");
@@ -67,6 +69,7 @@ export class FakeCardGateway implements CardGateway {
   }
 
   async borrow(studentCode: string, pin: string, equipment: string) {
+    if (this.borrowDelayMs) await new Promise((resolve) => setTimeout(resolve, this.borrowDelayMs));
     const card = this.ready(studentCode, pin);
     if (card.holding.includes(equipment)) throw fail(409, "ALREADY_HOLDING");
     card.holding.push(equipment);

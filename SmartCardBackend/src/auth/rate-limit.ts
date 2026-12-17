@@ -18,9 +18,14 @@ export class KeyedMutex {
   }
 }
 
-/** In-memory failure counter with a temporary lock, for admin password logins. */
+/**
+ * In-memory failure counter with a temporary lock, for admin password logins and password
+ * changes. Entries that are neither failing nor locked are dropped, and the map is capped so random
+ * usernames cannot grow it without bound.
+ */
 export class FailureLimiter {
   private readonly state = new Map<string, { failures: number; lockedUntil: number }>();
+  private static readonly MAX_ENTRIES = 10_000;
 
   constructor(private readonly maxFailures: number, private readonly lockMs: number, private readonly now = Date.now) {}
 
@@ -31,6 +36,7 @@ export class FailureLimiter {
 
   /** Returns the lock end when this failure triggers a lock. */
   fail(key: string): number | null {
+    if (!this.state.has(key) && this.state.size >= FailureLimiter.MAX_ENTRIES) this.sweep();
     const entry = this.state.get(key) ?? { failures: 0, lockedUntil: 0 };
     entry.failures++;
     if (entry.failures >= this.maxFailures) {
@@ -43,6 +49,16 @@ export class FailureLimiter {
 
   reset(key: string): void {
     this.state.delete(key);
+  }
+
+  private sweep(): void {
+    const now = this.now();
+    for (const [key, entry] of this.state) if (entry.lockedUntil <= now) this.state.delete(key);
+    // Still full of live locks: drop the oldest entries rather than grow.
+    for (const key of this.state.keys()) {
+      if (this.state.size < FailureLimiter.MAX_ENTRIES) break;
+      this.state.delete(key);
+    }
   }
 }
 

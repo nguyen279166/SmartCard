@@ -8,8 +8,18 @@ export function pin(value: unknown, field = "PIN"): string {
   return value;
 }
 
+/** A new PIN: 6 digits, not one digit repeated and not a straight run like 123456 or 987654. */
+export function newPin(value: unknown): string {
+  const candidate = pin(value, "PIN mới");
+  const steps = new Set([...candidate].slice(1).map((digit, i) => (Number(digit) - Number(candidate[i]) + 10) % 10));
+  if (steps.size === 1 && [0, 1, 9].includes([...steps][0])) {
+    throw new AppError(400, "WEAK_PIN", "PIN mới quá dễ đoán (lặp một chữ số hoặc dãy liên tiếp). Hãy chọn PIN khác.");
+  }
+  return candidate;
+}
+
 export function positiveId(value: unknown, what: string): number {
-  const id = typeof value === "string" ? Number(value) : value;
+  const id = typeof value === "string" && /^[0-9]{1,10}$/.test(value) ? Number(value) : value;
   if (!Number.isInteger(id) || (id as number) < 1 || (id as number) > 2 ** 31) {
     throw new AppError(400, "INVALID_ID", `${what} không hợp lệ.`);
   }

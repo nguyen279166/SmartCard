@@ -31,7 +31,14 @@ interface Entry {
 export class SessionStore {
   private readonly entries = new Map<string, Entry>();
 
-  constructor(private readonly ttlMs: number, private readonly now: () => number = Date.now) {}
+  private readonly now: () => number;
+  /** Mark the cookie Secure (site served over HTTPS). */
+  readonly secureCookie: boolean;
+
+  constructor(private readonly ttlMs: number, options: { secureCookie?: boolean; now?: () => number } = {}) {
+    this.now = options.now ?? Date.now;
+    this.secureCookie = options.secureCookie ?? false;
+  }
 
   create(session: Session): string {
     this.sweep();

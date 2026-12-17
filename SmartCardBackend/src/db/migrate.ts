@@ -15,6 +15,7 @@ export async function migrate(url: string, directory = MIGRATIONS_DIR): Promise<
   try {
     const [[lock]] = await connection.query<mysql.RowDataPacket[]>("SELECT GET_LOCK('smartcard_migrate', 60) AS got");
     if (lock.got !== 1) throw new Error("Could not acquire the migration lock");
+    await connection.query("SET time_zone = '+00:00'");
     await connection.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
       version VARCHAR(100) NOT NULL PRIMARY KEY,
       applied_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)) ENGINE=InnoDB`);
@@ -24,7 +25,8 @@ export async function migrate(url: string, directory = MIGRATIONS_DIR): Promise<
     const applied: string[] = [];
     for (const file of files) {
       if (done.has(file)) continue;
-      // MySQL commits DDL implicitly, so a failed file is not rolled back: fix it and rerun.
+      // MySQL commits DDL implicitly, so a failed file is not rolled back; migrations are written
+      // with IF NOT EXISTS / INSERT IGNORE so the same file can simply run again.
       await connection.query(await readFile(path.join(directory, file), "utf8"));
       await connection.query("INSERT INTO schema_migrations (version) VALUES (?)", [file]);
       applied.push(file);

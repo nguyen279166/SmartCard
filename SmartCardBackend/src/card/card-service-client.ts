@@ -22,7 +22,8 @@ const ERRORS: Record<string, [number, string]> = {
 };
 
 export class CardServiceClient implements CardGateway {
-  constructor(private readonly baseUrl: string, private readonly token: string, private readonly timeoutMs = 20_000) {}
+  // A little above the card service's own 10 s APDU timeout, so it can answer OUTCOME_UNKNOWN first.
+  constructor(private readonly baseUrl: string, private readonly token: string, private readonly timeoutMs = 12_000) {}
 
   install(studentCode: string, defaultPin: string, adminKeyHex: string) {
     return this.call<{ aid: string; publicKey: string }>("POST", "/cards",

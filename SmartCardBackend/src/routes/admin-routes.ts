@@ -16,6 +16,8 @@ export function adminRoutes(ctx: AppContext): Router {
       cards: await ctx.cards.countByStatus(),
       devicesOnLoan: devices.reduce((sum, device) => sum + device.total - device.available, 0),
       stockMismatches: await ctx.transactions.stockMismatches(),
+      // Codes whose login is stopped to protect the card's last PIN try; "unblock" clears them.
+      lockedLogins: await ctx.attempts.locked(ctx.config.studentLock.maxFailures),
       cardService: await ctx.card.healthy(),
     });
   });

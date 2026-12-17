@@ -5,7 +5,10 @@ export interface AppConfig {
   /** Host names (without port) the API answers to; anything else is refused. */
   allowedHosts: string[];
   sessionTtlMs: number;
-  studentLock: { maxFailures: number; lockMs: number };
+  /** Set when the site is served over HTTPS, so the session cookie is never sent in clear. */
+  cookieSecure: boolean;
+  /** Consecutive wrong PINs before a student code is locked until an admin unblocks the card. */
+  studentLock: { maxFailures: number };
   adminLock: { maxFailures: number; lockMs: number };
 }
 
@@ -19,7 +22,8 @@ export interface ServerConfig extends AppConfig {
 }
 
 export const DEFAULT_LOCKS = {
-  studentLock: { maxFailures: 2, lockMs: 5 * 60_000 },
+  // The card allows 3 wrong PINs; stopping at 2 means the backend never spends its last try.
+  studentLock: { maxFailures: 2 },
   adminLock: { maxFailures: 5, lockMs: 5 * 60_000 },
 };
 
@@ -53,6 +57,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     cardMasterKey: masterKey(required(env, "CARD_MASTER_KEY")),
     allowedHosts: (env.ALLOWED_HOSTS ?? "localhost,127.0.0.1,[::1]").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean),
     sessionTtlMs: 15 * 60_000,
+    cookieSecure: env.COOKIE_SECURE === "true",
     ...DEFAULT_LOCKS,
   };
 }

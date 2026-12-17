@@ -56,7 +56,8 @@ export function checkSignedResult(
   expected: { publicKey: string; studentCode: string; action: "BORROW" | "RETURN"; equipmentCode: string; lastCounter: number },
   result: SignedCardResult,
 ): SignedPayload {
-  if (!signatureValid(expected.publicKey, result.payload, result.signature)) {
+  if (typeof result?.signature !== "string" || !/^[0-9a-fA-F]{16,160}$/.test(result.signature)
+      || typeof result.payload !== "string" || !signatureValid(expected.publicKey, result.payload, result.signature)) {
     throw new AppError(502, "BAD_SIGNATURE", "Chữ ký giao dịch của thẻ không hợp lệ");
   }
   const payload = parsePayload(result.payload);

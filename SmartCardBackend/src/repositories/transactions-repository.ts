@@ -1,4 +1,5 @@
 import { RowDataPacket } from "mysql2/promise";
+import { PoolConnection } from "mysql2/promise";
 import { Db } from "../db/pool";
 import { Page, PAGE_SIZE, pageNumber } from "../db/mysql-errors";
 
@@ -20,8 +21,8 @@ export class TransactionsRepository {
   constructor(private readonly db: Db) {}
 
   /** Units each device a card still holds according to the ledger (borrows minus returns). */
-  async openLoans(cardId: string): Promise<{ deviceId: number; cardCode: string; units: number }[]> {
-    const [rows] = await this.db.query<RowDataPacket[]>(
+  async openLoans(cardId: string, connection: Db | PoolConnection = this.db): Promise<{ deviceId: number; cardCode: string; units: number }[]> {
+    const [rows] = await connection.query<RowDataPacket[]>(
       `SELECT t.device_id, d.card_code, SUM(IF(t.action = 'BORROW', 1, -1)) AS units
        FROM transactions t JOIN devices d ON d.id = t.device_id
        WHERE t.card_id = ? GROUP BY t.device_id, d.card_code HAVING units > 0`, [cardId]);

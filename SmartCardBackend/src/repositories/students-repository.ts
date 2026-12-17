@@ -51,7 +51,8 @@ export class StudentsRepository {
     const page = pageNumber(options.page);
     const search = (options.search ?? "").trim().slice(0, 100);
     const where = search ? "WHERE CONVERT(code USING utf8mb4) LIKE ? OR full_name LIKE ?" : "";
-    const params = search ? [`%${search.toUpperCase()}%`, `%${search}%`] : [];
+    const escaped = search.replace(/[\\%_]/g, (char) => `\\${char}`);
+    const params = search ? [`%${escaped.toUpperCase()}%`, `%${escaped}%`] : [];
     const [rows] = await this.db.query<RowDataPacket[]>(
       `SELECT code, full_name, created_at FROM students ${where} ORDER BY code LIMIT ? OFFSET ?`,
       [...params, PAGE_SIZE, (page - 1) * PAGE_SIZE]);

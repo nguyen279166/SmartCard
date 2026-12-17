@@ -20,7 +20,8 @@ export interface AppContext {
   sessions: SessionStore;
   pins: PinVault;
   adminLimiter: FailureLimiter;
-  studentLogins: KeyedMutex;
+  /** One card operation per student at a time: logins, student card calls, admin unblock/remove. */
+  studentLocks: KeyedMutex;
   admins: AdminsRepository;
   students: StudentsRepository;
   cards: CardsRepository;
@@ -31,18 +32,19 @@ export interface AppContext {
 }
 
 export function buildContext(db: Db, card: CardGateway, config: AppConfig): AppContext {
+  const studentLocks = new KeyedMutex();
   return {
     db, card, config,
-    sessions: new SessionStore(config.sessionTtlMs),
+    sessions: new SessionStore(config.sessionTtlMs, { secureCookie: config.cookieSecure }),
     pins: new PinVault(),
     adminLimiter: new FailureLimiter(config.adminLock.maxFailures, config.adminLock.lockMs),
-    studentLogins: new KeyedMutex(),
+    studentLocks,
     admins: new AdminsRepository(db),
     students: new StudentsRepository(db),
     cards: new CardsRepository(db),
     devices: new DevicesRepository(db),
     transactions: new TransactionsRepository(db),
     attempts: new LoginAttemptsRepository(db),
-    cardAdmin: new CardAdminService(db, card, config.cardMasterKey),
+    cardAdmin: new CardAdminService(db, card, config.cardMasterKey, studentLocks),
   };
 }

@@ -12,6 +12,11 @@ let t: TestDatabase;
 before(async () => { t = await freshDatabase(); });
 after(async () => { await t.drop(); });
 
+test("connections run in UTC so NOW() matches the dates the app writes", async () => {
+  const [[row]] = await t.db.query<any[]>("SELECT @@session.time_zone AS zone");
+  assert.equal(row.zone, "+00:00");
+});
+
 test("students: create, duplicate, bad code, search and rename", async () => {
   const students = new StudentsRepository(t.db);
   await students.create("CT050123", "Nguyễn An");
@@ -20,6 +25,7 @@ test("students: create, duplicate, bad code, search and rename", async () => {
   await assert.rejects(students.create("ct050123", "x"), { code: "INVALID_STUDENT_CODE" });
   await assert.rejects(students.create("CT050125", "  "), { code: "INVALID_NAME" });
   assert.deepEqual((await students.list({ search: "bình" })).items.map((s) => s.code), ["AT050124"]);
+  assert.deepEqual((await students.list({ search: "%" })).items, [], "LIKE wildcards are matched literally");
   await students.rename("CT050123", "Nguyễn Văn An");
   assert.equal((await students.get("CT050123"))?.fullName, "Nguyễn Văn An");
   await assert.rejects(students.rename("DT999999", "x"), { code: "STUDENT_NOT_FOUND" });
@@ -39,17 +45,15 @@ test("devices: create, duplicate code, total cannot drop below units on loan", a
   assert.equal((await devices.list({ includeArchived: true })).some((d) => d.id === id), true);
 });
 
-test("login attempts: lock after the limit, reset on success, expire", async () => {
+test("login attempts: count consecutive failures, list locked codes, reset", async () => {
   const attempts = new LoginAttemptsRepository(t.db);
-  assert.equal(await attempts.lockedUntil("CT050123"), null);
-  assert.equal(await attempts.recordFailure("CT050123", 2, 60_000), null);
-  const lockedUntil = await attempts.recordFailure("CT050123", 2, 60_000);
-  assert.ok(lockedUntil && lockedUntil.getTime() > Date.now());
-  assert.ok(await attempts.lockedUntil("CT050123"));
+  assert.equal(await attempts.failures("CT050123"), 0);
+  assert.equal(await attempts.recordFailure("CT050123"), 1);
+  assert.equal(await attempts.recordFailure("CT050123"), 2);
+  assert.deepEqual((await attempts.locked(2)).map((l) => l.studentCode), ["CT050123"]);
+  assert.deepEqual(await attempts.locked(3), []);
   await attempts.reset("CT050123");
-  assert.equal(await attempts.lockedUntil("CT050123"), null);
-  await attempts.recordFailure("AT050124", 1, -1_000);
-  assert.equal(await attempts.lockedUntil("AT050124"), null, "an expired lock no longer blocks");
+  assert.equal(await attempts.failures("CT050123"), 0);
 });
 
 test("cards: one current card per student, status changes, removal", async () => {

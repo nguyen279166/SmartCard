@@ -11,15 +11,21 @@ export const LOCAL_AUTH = { allowPublicKeyRetrieval: true } as const;
 
 /** Pool for application queries. DATABASE_URL like mysql://user:pass@host:3306/smartcard */
 export function createPool(url = requiredEnv("DATABASE_URL")): Db {
-  return mysql.createPool({
+  const pool = mysql.createPool({
     uri: url,
     ...LOCAL_AUTH,
-    connectionLimit: 10,
+    // Borrow/return hold a connection while the card answers (up to the card timeout), so a
+    // stuck card service must not make every other request queue without limit.
+    connectionLimit: 20,
     waitForConnections: true,
+    queueLimit: 100,
     dateStrings: false,
     timezone: "Z",
     charset: "utf8mb4_unicode_ci",
   });
+  // NOW() and DEFAULT CURRENT_TIMESTAMP must be UTC like the dates the driver sends ("Z").
+  pool.pool.on("connection", (connection) => connection.query("SET time_zone = '+00:00'"));
+  return pool;
 }
 
 /** Waits for MySQL to accept connections (it starts slower than the app in compose). */

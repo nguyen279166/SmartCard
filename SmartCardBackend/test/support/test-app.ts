@@ -26,6 +26,7 @@ export async function startTestApp(config: Partial<AppConfig> = {}): Promise<Tes
     cardMasterKey: Buffer.alloc(32, 7),
     allowedHosts: ["127.0.0.1", "localhost"],
     sessionTtlMs: 60_000,
+    cookieSecure: false,
     ...DEFAULT_LOCKS,
     ...config,
   });
@@ -55,7 +56,7 @@ export class Client {
       headers: { "Content-Type": "application/json", ...(this.cookie ? { Cookie: this.cookie } : {}), ...headers },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    const set = response.headers.get("set-cookie");
+    const set = response.headers.getSetCookie().at(-1);
     if (set) {
       const pair = set.split(";")[0];
       this.cookie = pair.endsWith("=") ? "" : pair;

@@ -22,6 +22,9 @@ test("seeded admin must change the password; the old one stops working; wrong lo
   assert.equal((await fresh.post("/api/admin/login", { username: "admin", password: NEW_ADMIN_PASSWORD })).status, 200);
   assert.equal((await fresh.post("/api/admin/password", { currentPassword: NEW_ADMIN_PASSWORD, newPassword: "short" })).status, 400);
   assert.equal((await fresh.post("/api/admin/password", { currentPassword: "wrong", newPassword: "another-long-password" })).status, 400);
+  await fresh.post("/api/admin/password", { currentPassword: "wrong", newPassword: "another-long-password" });
+  const guessing = await fresh.post("/api/admin/password", { currentPassword: "wrong", newPassword: "another-long-password" });
+  assert.equal(guessing.status, 429, "guessing the current password from a session is limited too");
 });
 
 test("issuing a card returns the default PIN once and keeps no copy", async () => {
@@ -64,6 +67,28 @@ test("a card on loan cannot be removed; after the return it can, and the student
   assert.equal(app.card.cards.has("DT200003"), false);
   assert.equal((await student.get("/api/student/me")).status, 401);
   assert.equal((await admin.post("/api/admin/students/DT200003/card")).status, 201);
+});
+
+test("removing a card while a borrow is in flight waits for it and then refuses", async () => {
+  const { cardId, pin } = await issueActiveCard(admin, "DT200006");
+  const student = await studentClient(app, "DT200006", pin);
+  const device = (await student.get("/api/devices")).body[0];
+  app.card.borrowDelayMs = 300;
+  const borrow = student.post("/api/student/borrow", { deviceId: device.id });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  const removal = await admin.delete(`/api/admin/cards/${cardId}`);
+  app.card.borrowDelayMs = 0;
+  assert.equal((await borrow).status, 201);
+  assert.deepEqual([removal.status, removal.body.code], [409, "CARD_HOLDING"]);
+  assert.equal(app.card.cards.has("DT200006"), true);
+});
+
+test("an orphan instance left by an interrupted issue is replaced on the next issue", async () => {
+  await admin.post("/api/admin/students", { code: "AT200007", fullName: "Mồ Côi" });
+  await app.card.install("AT200007", "000000", "00".repeat(16));
+  const issued = await admin.post("/api/admin/students/AT200007/card");
+  assert.equal(issued.status, 201);
+  assert.equal(app.card.cards.get("AT200007")!.pin, issued.body.defaultPin);
 });
 
 test("unblock resets a blocked card to a new default PIN the student must change", async () => {

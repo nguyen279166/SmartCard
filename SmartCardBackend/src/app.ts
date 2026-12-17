@@ -1,6 +1,6 @@
 import express, { NextFunction, Request, Response } from "express";
 import { AppContext } from "./app-context";
-import { loadSession } from "./auth/require-role";
+import { loadSession, requireReadyUser } from "./auth/require-role";
 import { AppError } from "./errors";
 import { adminRoutes } from "./routes/admin-routes";
 import { authRoutes } from "./routes/auth-routes";
@@ -38,8 +38,7 @@ export function createApp(ctx: AppContext) {
     res.json({ ok: true, cardService: await ctx.card.healthy() });
   });
   app.use("/api", authRoutes(ctx));
-  app.get("/api/devices", async (_req, res) => {
-    if (!res.locals.session) throw new AppError(401, "UNAUTHENTICATED", "Hãy đăng nhập.");
+  app.get("/api/devices", requireReadyUser, async (_req, res) => {
     res.json(await ctx.devices.list({ includeArchived: false }));
   });
   app.use("/api/admin", adminRoutes(ctx));

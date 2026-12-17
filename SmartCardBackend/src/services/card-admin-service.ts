@@ -1,7 +1,9 @@
 import { CardGateway } from "../card/card-gateway";
 import { cardAdminKey, newCardId, newDefaultPin } from "../card/card-keys";
-import { Db } from "../db/pool";
+import { Db, inTransaction } from "../db/pool";
+import { RowDataPacket } from "mysql2/promise";
 import { AppError } from "../errors";
+import { KeyedMutex } from "../auth/rate-limit";
 import { Card, CardsRepository } from "../repositories/cards-repository";
 import { LoginAttemptsRepository } from "../repositories/login-attempts-repository";
 import { StudentsRepository } from "../repositories/students-repository";
@@ -12,7 +14,12 @@ export class CardAdminService {
   private readonly cards: CardsRepository;
   private readonly attempts: LoginAttemptsRepository;
 
-  constructor(private readonly db: Db, private readonly card: CardGateway, private readonly masterKey: Buffer) {
+  constructor(
+    private readonly db: Db,
+    private readonly card: CardGateway,
+    private readonly masterKey: Buffer,
+    private readonly studentLocks: KeyedMutex,
+  ) {
     this.cards = new CardsRepository(db);
     this.attempts = new LoginAttemptsRepository(db);
   }
@@ -22,7 +29,11 @@ export class CardAdminService {
    * card's admin key, then records it (DISABLED until an admin activates it). The default PIN is
    * returned once and never stored.
    */
-  async issue(studentCode: string): Promise<{ card: Card; defaultPin: string }> {
+  issue(studentCode: string): Promise<{ card: Card; defaultPin: string }> {
+    return this.studentLocks.run(studentCode, () => this.issueLocked(studentCode));
+  }
+
+  private async issueLocked(studentCode: string): Promise<{ card: Card; defaultPin: string }> {
     if (!(await new StudentsRepository(this.db).get(studentCode))) {
       throw new AppError(404, "STUDENT_NOT_FOUND", "Không tìm thấy sinh viên");
     }
@@ -30,7 +41,17 @@ export class CardAdminService {
       throw new AppError(409, "STUDENT_HAS_CARD", "Sinh viên đã có thẻ chưa gỡ. Hãy gỡ thẻ cũ trước.");
     }
     const defaultPin = newDefaultPin();
-    const installed = await this.card.install(studentCode, defaultPin, cardAdminKey(this.masterKey, studentCode));
+    const adminKey = cardAdminKey(this.masterKey, studentCode);
+    let installed;
+    try {
+      installed = await this.card.install(studentCode, defaultPin, adminKey);
+    } catch (error) {
+      if (!(error instanceof AppError && error.code === "CARD_EXISTS")) throw error;
+      // The database has no live card for this student (checked above), so the instance on the
+      // simulator is an orphan from an interrupted issue: remove it and install once more.
+      await this.card.remove(studentCode);
+      installed = await this.card.install(studentCode, defaultPin, adminKey);
+    }
     const id = newCardId();
     try {
       await this.cards.create({ id, studentCode, instanceAid: installed.aid, publicKey: installed.publicKey, counter: 0 });
@@ -46,19 +67,37 @@ export class CardAdminService {
   /** Clears a PIN block with the card's admin key and sets a new default PIN the student must change. */
   async unblock(cardId: string): Promise<{ defaultPin: string }> {
     const card = await this.inUse(cardId);
-    const defaultPin = newDefaultPin();
-    await this.card.unblock(card.studentCode, cardAdminKey(this.masterKey, card.studentCode), defaultPin);
-    await this.attempts.reset(card.studentCode);
-    return { defaultPin };
+    return this.studentLocks.run(card.studentCode, async () => {
+      const defaultPin = newDefaultPin();
+      await this.card.unblock(card.studentCode, cardAdminKey(this.masterKey, card.studentCode), defaultPin);
+      await this.attempts.reset(card.studentCode);
+      return { defaultPin };
+    });
   }
 
-  /** Only a card with nothing on loan (by the ledger) can be removed; the instance is deleted. */
+  /**
+   * Only a card with nothing on loan (by the ledger) can be removed. The card row is locked and set
+   * DISABLED first: a borrow holds the same lock, so none can be in flight or start afterwards, and
+   * the loan check cannot miss one. Then the instance is deleted and the card marked REMOVED; if
+   * deleting fails the card simply stays DISABLED and the admin can retry.
+   */
   async remove(cardId: string): Promise<void> {
-    const card = await this.inUse(cardId);
-    const loans = await new TransactionsRepository(this.db).openLoans(cardId);
-    if (loans.length > 0) {
-      throw new AppError(409, "CARD_HOLDING", `Thẻ còn đang mượn: ${loans.map((loan) => loan.cardCode).join(", ")}. Hãy thu hồi thiết bị trước.`);
-    }
+    const studentCode = (await this.inUse(cardId)).studentCode;
+    await this.studentLocks.run(studentCode, () => this.removeLocked(cardId));
+  }
+
+  private async removeLocked(cardId: string): Promise<void> {
+    const card = await inTransaction(this.db, async (connection) => {
+      const [rows] = await connection.query<RowDataPacket[]>(
+        "SELECT student_code, status FROM cards WHERE id = ? FOR UPDATE", [cardId]);
+      if (!rows[0] || rows[0].status === "REMOVED") throw new AppError(404, "CARD_NOT_FOUND", "Không tìm thấy thẻ đang dùng");
+      const loans = await new TransactionsRepository(this.db).openLoans(cardId, connection);
+      if (loans.length > 0) {
+        throw new AppError(409, "CARD_HOLDING", `Thẻ còn đang mượn: ${loans.map((loan) => loan.cardCode).join(", ")}. Hãy thu hồi thiết bị trước.`);
+      }
+      await connection.query("UPDATE cards SET status = 'DISABLED' WHERE id = ?", [cardId]);
+      return { studentCode: rows[0].student_code as string };
+    });
     try {
       await this.card.remove(card.studentCode);
     } catch (error) {

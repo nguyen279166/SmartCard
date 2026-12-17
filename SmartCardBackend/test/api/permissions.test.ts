@@ -81,10 +81,9 @@ test("student routes: only a student past the PIN change gets through", async ()
   assert.equal(await statusOf("admin", ["POST", "/api/student/pin", {}]), 403);
 });
 
-test("device list is open to any signed-in user and hides archived devices", async () => {
-  for (const who of ["admin", "student", "studentMustChange", "adminMustChange"] as const) {
-    assert.equal(await statusOf(who, ["GET", "/api/devices"]), 200, who);
-  }
+test("device list is open to signed-in users past the forced change, and hides archived devices", async () => {
+  for (const who of ["admin", "student"] as const) assert.equal(await statusOf(who, ["GET", "/api/devices"]), 200, who);
+  for (const who of ["studentMustChange", "adminMustChange"] as const) assert.equal(await statusOf(who, ["GET", "/api/devices"]), 403, who);
   const devices = (await clients.admin.get("/api/admin/devices")).body;
   await clients.admin.patch(`/api/admin/devices/${devices[0].id}`, { archived: true });
   const visible = (await clients.student.get("/api/devices")).body;
@@ -100,6 +99,22 @@ test("other hosts and cross-origin requests are refused", async () => {
       (response) => { response.resume(); resolve(response.statusCode!); }).on("error", reject).end();
   });
   assert.equal(status, 403);
+});
+
+test("logging in again replaces the previous session", async () => {
+  const browser = new Client(app.url);
+  await browser.post("/api/admin/login", { username: "admin", password: "changed-admin-password" });
+  const oldCookie = (browser as any).cookie as string;
+  await browser.post("/api/admin/login", { username: "admin", password: "changed-admin-password" });
+  const stale = await new Client(app.url).call("GET", "/api/auth/me", undefined, { Cookie: oldCookie });
+  assert.equal(stale.status, 401);
+  assert.equal((await browser.get("/api/auth/me")).status, 200);
+});
+
+test("ids must be plain decimal numbers", async () => {
+  for (const id of ["1e3", "0x10", " 5", "-1", "0"]) {
+    assert.equal((await clients.admin.patch(`/api/admin/devices/${encodeURIComponent(id)}`, { name: "x" })).status, 400, id);
+  }
 });
 
 test("logout ends the session", async () => {

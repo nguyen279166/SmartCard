@@ -39,8 +39,9 @@ export interface RecordedTransaction {
  * Borrow or return one unit. The card row, then the device row, are locked FOR UPDATE for the whole
  * operation, so stock is checked, the card is called and the result is written as one unit: two
  * students racing for the last item cannot both get a signed borrow from their cards.
- * If the card succeeds but the commit fails, card and database disagree; the card counter then runs
- * ahead of cards.counter, which the admin overview reports for reconciliation.
+ * If the card succeeds but a later step fails (timeout, bad signature, commit error), card and
+ * database disagree. That is detected, not repaired: GET /api/student/me compares the card's
+ * holding and counter with the ledger and reports the difference for an admin to reconcile.
  */
 export async function performCardTransaction(
   db: Db,

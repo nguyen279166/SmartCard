@@ -9,8 +9,9 @@ export interface SealedPin {
 
 /**
  * Holds student PINs for the length of a session, because every card operation must present the
- * PIN to the card. AES-256-GCM with a key made at start-up and never written anywhere, so a heap
- * dump or a log of session objects does not show PINs in clear text.
+ * PIN to the card. AES-256-GCM with a key made at start-up and never written anywhere, so a log or
+ * serialised copy of a session object does not show PINs. It is not a defence against someone who
+ * can read this process's memory: the key is in the same heap.
  */
 export class PinVault {
   private readonly key = randomBytes(32);
