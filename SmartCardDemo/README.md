@@ -12,50 +12,46 @@ File cấu hình CAP đã trỏ tới applet này:
 
 `configurations/SmartCardDemo.json`
 
-## APDU prototype
+## Cá thể hóa: mỗi sinh viên một instance
 
-Tất cả lệnh dùng `CLA = 00`. Dữ liệu nhiều byte dùng thứ tự byte như Java Card (`big-endian`).
+Gói được nạp một lần; mỗi thẻ là một instance riêng của `LabEquipmentApplet`:
 
-| INS | Tên | Dữ liệu vào | Kết quả |
+- Instance AID = `01020304050202` + ASCII mã SV (ví dụ `CT050123`), 14 byte.
+- Install parameters (applet data, 30 byte): `mã SV (8 ASCII) | PIN mặc định (6 chữ số ASCII) | khóa admin (16 byte)`.
+- Sau khi cài và sau mỗi lần admin unblock, thẻ ở trạng thái **phải đổi PIN**: chỉ cho VERIFY, CHANGE PIN, GET STATUS, GET PUBLIC KEY, GET CHALLENGE, ADMIN UNBLOCK.
+
+## APDU
+
+Tất cả lệnh dùng `CLA = 00`, `P1 = P2 = 00`. Dữ liệu nhiều byte theo thứ tự big-endian.
+
+| INS | Tên | Dữ liệu vào | Kết quả / lỗi |
 |---|---|---|---|
-| `10` | Verify PIN | 4 byte PIN | Xác thực thẻ |
-| `11` | Change PIN | PIN cũ 4 byte + PIN mới 4 byte | Đổi PIN, vẫn giới hạn 3 lần sai |
-| `20` | Get profile | Không | User ID 4 byte, role 1 byte, số giao dịch 2 byte |
-| `21` | Get encrypted profile | Không | Salt 16 + IV 16 + AES ciphertext 160 byte |
-| `22` | Update profile | 160 byte hồ sơ | Mã hóa và lưu hồ sơ trên thẻ |
-| `30` | Borrow | Equipment ID 4 byte | Thêm thiết bị vào danh sách đang giữ |
-| `31` | Return | Equipment ID 4 byte | Xóa thiết bị khỏi danh sách đang giữ |
-| `32` | Get holding | Không | Số lượng + danh sách Equipment ID |
-| `33` | Get status | Không | Trạng thái 1 byte + số giao dịch 2 byte |
-| `40` | Get public key | Không | Public key P-256 dạng uncompressed, 65 byte |
+| `10` | Verify PIN | PIN 6 byte | sai: `63Cx` (x = số lần thử còn lại), đã khóa: `6983` |
+| `11` | Change PIN | PIN cũ 6 + PIN mới 6 | PIN mới trùng PIN cũ hoặc không phải chữ số: `6A80`; xong thì hết trạng thái phải đổi PIN |
+| `20` | Get profile | — | mã SV 8 byte, role 1 byte, số giao dịch 2 byte |
+| `21` | Get encrypted profile | — | salt 16 + IV 16 + AES ciphertext 160 |
+| `22` | Update profile | 160 byte hồ sơ | mã hóa và lưu; byte 0..7 luôn là mã SV |
+| `30` / `31` | Borrow / Return | mã thiết bị 4 byte | payload 16 byte + chữ ký ECDSA; đã giữ: `6A89`, không giữ: `6A83`, đầy: `6A84` |
+| `32` | Get holding | — | số lượng + danh sách mã thiết bị |
+| `33` | Get status | — (không cần PIN) | trạng thái 1, số giao dịch 2, phải đổi PIN 1, số lần thử PIN còn lại 1 |
+| `40` | Get public key | — (không cần PIN) | public key P-256 uncompressed, 65 byte |
+| `50` | Get challenge | — | 16 byte ngẫu nhiên, dùng một lần |
+| `51` | Admin unblock | `AES-128-ECB(khóa admin, challenge)` 16 + PIN mặc định mới 6 | sai: `6982`; sai 5 lần liên tiếp: `6983` (khóa vĩnh viễn lệnh unblock) |
 
-PIN demo của simulator là `1234`. PIN sai quá 3 lần sẽ làm `OwnerPIN` khóa thẻ theo cơ chế của Java Card. Các lệnh đọc hồ sơ và mượn/trả đều yêu cầu PIN đã xác thực.
+Khi thẻ đang ở trạng thái phải đổi PIN, các lệnh `20`–`32` trả `6985`. PIN sai 3 lần sẽ khóa thẻ (`OwnerPIN`), chỉ mở được bằng lệnh `51`. Unblock đặt lại hồ sơ về rỗng, vì khóa hồ sơ được dẫn xuất từ PIN cũ.
 
-## Dữ liệu đang lưu trên thẻ
-
-- User ID demo: `U001`
-- Quyền demo: borrower (`01`)
-- Hồ sơ chủ thẻ gồm họ tên, ngày sinh, địa chỉ, mã bảo hiểm và vùng ảnh/thumbnail;
-  dữ liệu được lưu dưới dạng AES-128-CBC ciphertext.
-- Tối đa 8 thiết bị, mỗi mã thiết bị dài 4 byte
-- Bộ đếm giao dịch 2 byte
-- Trạng thái thẻ (`00` sẵn sàng, `01` đã phát sinh giao dịch offline)
-- Cặp khóa ECDSA P-256 được sinh trên thẻ; private key không rời khỏi applet
-
-Mỗi lệnh `BORROW`/`RETURN` trả về payload giao dịch và chữ ký ECDSA. Payload có
-định dạng cố định:
+Payload ký có định dạng cố định:
 
 ```text
-userId(4) + action(1) + equipmentId(4) + quantity(1) + counter(2)
+mã SV(8) + action(1) + equipmentId(4) + quantity(1) + counter(2)
 ```
 
-Chữ ký được trả ở dạng DER trên simulator. Backend chuyển public key P-256 từ
-định dạng uncompressed sang SPKI và xác minh chữ ký trước khi ghi giao dịch.
+Chữ ký trả về ở dạng DER trên simulator. Hồ sơ (160 byte) gồm: mã SV 8, họ tên 32, ngày sinh 10, địa chỉ 48, mã BHYT 16, ảnh 44, dự phòng 2. Khóa AES hồ sơ = `SHA-256(PIN || salt)[0..15]`.
+
+Build CAP không cần Eclipse: `powershell -File scripts\build-cap.ps1`.
 
 ## Giới hạn hiện tại
 
-- PIN ban đầu `1234`, user `U001` và mã thiết bị là dữ liệu demo. PIN có thể đổi
-  bằng `INS 11`; khóa AES hồ sơ được dẫn xuất lại từ PIN mới.
-- Simulator chỉ hỗ trợ mã thiết bị 4 byte; backend ánh xạ `OSC-001` thành `OSC1`.
-- Cần bổ sung cơ chế cá thể hóa thẻ, secure messaging và quản lý nhiều thẻ trước
-  khi triển khai production.
+- Khóa admin từng thẻ do backend dẫn xuất từ khóa chủ; lộ khóa chủ thì phải cấp lại toàn bộ thẻ.
+- Mã thiết bị trên thẻ dài đúng 4 ký tự `A-Z0-9` (ví dụ `OSC1`); admin đặt mã này khi tạo thiết bị.
+- Chưa có secure messaging giữa máy chủ và thẻ; chỉ dùng trên máy/mạng tin cậy.

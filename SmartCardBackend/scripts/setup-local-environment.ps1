@@ -21,32 +21,9 @@ Write-Host "Tools     : $ToolsHome"
 $node = (& node -p 'process.versions.node' 2>$null)
 if (-not $node -or [version]$node -lt [version]'22.13.0') { throw "Node.js 22.13+ is required (found: $node)." }
 
-# 1. Applet -> CAP. Same converter config Eclipse uses, with paths made absolute.
+# 1. Applet -> CAP.
 Write-Host "`n== Build CAP (SmartCardDemo) =="
-$demo = Join-Path $workspace 'SmartCardDemo'
-$bin = Join-Path $demo 'bin'
-$deliverables = Join-Path $demo 'deliverables'
-Remove-Item -Recurse -Force $bin, $deliverables -ErrorAction SilentlyContinue
-New-Item -ItemType Directory -Force -Path $bin, (Join-Path $deliverables 'SmartCardDemo') | Out-Null
-$api = "$(Join-Path $ToolsHome 'lib\api_classic-3.1.0.jar');$(Join-Path $ToolsHome 'lib\api_classic_annotations-3.1.0.jar')"
-$sources = Get-ChildItem (Join-Path $demo 'src') -Recurse -Filter *.java | ForEach-Object FullName
-& (Join-Path $JavaHome 'bin\javac.exe') -g --release 8 -Xlint:-options -nowarn -encoding UTF-8 -cp $api -d $bin @sources
-if ($LASTEXITCODE -ne 0) { throw 'Applet compilation failed.' }
-
-$config = Get-Content (Join-Path $demo 'configurations\SmartCardDemo.json') -Raw | ConvertFrom-Json
-$config.inputConfig.outputDir = $deliverables
-foreach ($package in $config.inputConfig.inputPackages) {
-    $package.outputDir = Join-Path $deliverables 'SmartCardDemo'
-    $package.baseDir = $bin
-}
-$configFile = Join-Path ([IO.Path]::GetTempPath()) 'smartcarddemo-converter.json'
-$config | ConvertTo-Json -Depth 10 -Compress | Set-Content -Encoding ascii $configFile
-& (Join-Path $ToolsHome 'bin\converter.bat') -config $configFile
-$converterExit = $LASTEXITCODE
-Remove-Item $configFile -ErrorAction SilentlyContinue
-$cap = Join-Path $deliverables 'SmartCardDemo\javacard\SmartCardDemo.cap'
-if ($converterExit -ne 0 -or -not (Test-Path $cap)) { throw 'CAP conversion failed.' }
-Write-Host "CAP: $cap"
+& (Join-Path $workspace 'SmartCardDemo\scripts\build-cap.ps1') -JavaHome $JavaHome -ToolsHome $ToolsHome
 
 # 2. Java bridge used by the backend.
 Write-Host "`n== Build Java bridge (SmartCardClient) =="
