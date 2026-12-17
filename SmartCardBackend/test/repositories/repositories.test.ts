@@ -61,7 +61,9 @@ test("cards: one current card per student, status changes, removal", async () =>
   await cards.create({ id: "CARD-00000000000A", studentCode: "CT050123", instanceAid: "AID", publicKey: "04".padEnd(130, "a"), counter: 0 });
   await assert.rejects(cards.create({ id: "CARD-00000000000B", studentCode: "CT050123", instanceAid: "AID", publicKey: "04".padEnd(130, "b"), counter: 0 }),
     { code: "STUDENT_HAS_CARD" });
-  assert.equal((await cards.currentForStudent("CT050123"))?.status, "DISABLED");
+  assert.equal((await cards.currentForStudent("CT050123"))?.status, "ACTIVE");
+  await cards.setStatus("CARD-00000000000A", "DISABLED");
+  assert.equal((await cards.get("CARD-00000000000A"))?.status, "DISABLED");
   await cards.setStatus("CARD-00000000000A", "ACTIVE");
   assert.equal((await cards.get("CARD-00000000000A"))?.status, "ACTIVE");
   await cards.markRemoved("CARD-00000000000A");

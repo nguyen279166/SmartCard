@@ -6,7 +6,7 @@ import { OneTimeSecretDialog } from "../../components/OneTimeSecretDialog";
 import { useAction, useLoad } from "../../components/useLoad";
 import { formatDateTime } from "../../validation";
 
-const STATUS_LABEL: Record<Card["status"], string> = { ACTIVE: "Đang hoạt động", DISABLED: "Chưa kích hoạt / bị khóa", REMOVED: "Đã gỡ" };
+const STATUS_LABEL: Record<Card["status"], string> = { ACTIVE: "Đang hoạt động", DISABLED: "Đã vô hiệu hóa", REMOVED: "Đã gỡ" };
 
 export function AdminCards() {
   const cards = useLoad(() => get<Card[]>("/admin/cards"));
@@ -34,7 +34,7 @@ export function AdminCards() {
           <input type="checkbox" checked={showRemoved} onChange={(e) => setShowRemoved(e.target.checked)} /> Hiện cả thẻ đã gỡ
         </label>
       </PageHeading>
-      <p className="hint">Cấp thẻ mới ở trang Sinh viên. Thẻ mới cấp ở trạng thái chưa kích hoạt.</p>
+      <p className="hint">Cấp thẻ mới ở trang Sinh viên; thẻ dùng được ngay. Vô hiệu hóa khi sinh viên báo mất thẻ.</p>
       <Feedback message={action.message} />
       {cards.error && <p className="feedback error">{cards.error}</p>}
       <section className="panel table-wrap">
@@ -50,7 +50,7 @@ export function AdminCards() {
                 <td>{formatDateTime(card.createdAt)}</td>
                 <td className="button-row">
                   {card.status === "DISABLED" && <button className="button primary" disabled={action.busy}
-                    onClick={() => void change(card, () => patch(`/admin/cards/${card.id}`, { status: "ACTIVE" }), "Đã kích hoạt thẻ.")}>Kích hoạt</button>}
+                    onClick={() => void change(card, () => patch(`/admin/cards/${card.id}`, { status: "ACTIVE" }), "Đã bật lại thẻ.")}>Bật lại</button>}
                   {card.status === "ACTIVE" && <button className="button" disabled={action.busy}
                     onClick={() => void change(card, () => patch(`/admin/cards/${card.id}`, { status: "DISABLED" }), "Đã vô hiệu hóa thẻ.")}>Vô hiệu hóa</button>}
                   {card.status !== "REMOVED" && <button className="button" disabled={action.busy} onClick={() => void unblock(card)}>Mở khóa</button>}

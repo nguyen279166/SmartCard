@@ -53,7 +53,7 @@ export async function performCardTransaction(
       "SELECT id, student_code, public_key, counter, status FROM cards WHERE id = ? FOR UPDATE", [request.cardId]);
     const cardRow = cards[0];
     if (!cardRow || cardRow.status !== "ACTIVE") {
-      throw new AppError(403, "CARD_INACTIVE", "Thẻ chưa được kích hoạt hoặc đã bị vô hiệu hóa");
+      throw new AppError(403, "CARD_INACTIVE", "Thẻ đã bị vô hiệu hóa. Hãy liên hệ quản trị viên.");
     }
     const [devices] = await connection.query<RowDataPacket[]>(
       "SELECT id, card_code, name, total, available, archived_at FROM devices WHERE id = ? FOR UPDATE", [request.deviceId]);

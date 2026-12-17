@@ -32,7 +32,7 @@ test("issuing a card returns the default PIN once and keeps no copy", async () =
   const issued = await admin.post("/api/admin/students/AT200001/card");
   assert.equal(issued.status, 201);
   assert.match(issued.body.defaultPin, /^\d{6}$/);
-  assert.equal(issued.body.card.status, "DISABLED");
+  assert.equal(issued.body.card.status, "ACTIVE", "a new card is usable at once, no separate activation");
   const listed = JSON.stringify((await admin.get("/api/admin/cards")).body);
   assert.ok(!listed.includes(`"${issued.body.defaultPin}"`), "the PIN is not in later responses");
   const [rows] = await app.database.db.query<any[]>("SELECT * FROM cards WHERE id = ?", [issued.body.card.id]);

@@ -77,7 +77,7 @@ simulator thì không: chạy `./project up`.
 2. Thêm sinh viên với mã đúng dạng `CT`/`DT`/`AT` + 6 chữ số (ví dụ `CT050123`; kiểm ở cả API và
    ràng buộc `CHECK` của MySQL), bấm **Cấp thẻ**: applet được cài lên simulator kèm mã SV, một
    **PIN mặc định 6 số** (hiện một lần duy nhất, máy chủ không lưu) và khóa admin riêng của thẻ.
-   Vào trang **Thẻ** bấm **Kích hoạt**.
+   Thẻ dùng được ngay; trang **Thẻ** có nút **Vô hiệu hóa** / **Bật lại** khi sinh viên báo mất thẻ.
 3. **Sinh viên** đăng nhập bằng mã SV + PIN mặc định, bị buộc đổi PIN (thẻ cũng tự chặn mọi
    thao tác tới khi đổi). Sau đó mượn/trả thiết bị, xem và sửa hồ sơ mã hóa trên thẻ, xem lịch sử.
 4. Nhập sai PIN **2 lần liên tiếp** thì mã SV bị dừng đăng nhập (thẻ khóa ở lần sai thứ 3, nên

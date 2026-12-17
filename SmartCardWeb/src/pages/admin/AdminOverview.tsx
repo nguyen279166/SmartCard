@@ -20,7 +20,7 @@ export function AdminOverview() {
         <>
           <div className="metrics">
             <Metric icon={Users} label="Sinh viên" value={data.students} />
-            <Metric icon={CreditCard} tone="mint" label="Thẻ đang hoạt động" value={data.cards.ACTIVE} hint={`${data.cards.DISABLED} thẻ chưa kích hoạt / bị khóa`} />
+            <Metric icon={CreditCard} tone="mint" label="Thẻ đang hoạt động" value={data.cards.ACTIVE} hint={`${data.cards.DISABLED} thẻ đã vô hiệu hóa`} />
             <Metric icon={ArrowLeftRight} tone="amber" label="Thiết bị đang cho mượn" value={data.devicesOnLoan} />
           </div>
           <div className="work-grid">

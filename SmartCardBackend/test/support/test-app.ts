@@ -82,11 +82,10 @@ export async function adminClient(app: TestApp): Promise<Client> {
   return admin;
 }
 
-/** Creates a student with an active card; returns the default PIN. */
+/** Creates a student and issues a card (active from issue); returns the default PIN. */
 export async function issueActiveCard(admin: Client, code: string, fullName = "Sinh viên thử"): Promise<{ cardId: string; pin: string }> {
   await admin.post("/api/admin/students", { code, fullName });
   const issued = await admin.post(`/api/admin/students/${code}/card`);
-  await admin.patch(`/api/admin/cards/${issued.body.card.id}`, { status: "ACTIVE" });
   return { cardId: issued.body.card.id, pin: issued.body.defaultPin };
 }
 

@@ -17,7 +17,7 @@ export function AdminStudents() {
 
   async function issueCard(code: string) {
     const result = await action.run(() => post<{ card: Card; defaultPin: string }>(`/admin/students/${code}/card`),
-      `Đã cấp thẻ cho ${code}. Thẻ đang ở trạng thái chưa kích hoạt.`);
+      `Đã cấp thẻ cho ${code}. Thẻ dùng được ngay.`);
     if (result) setIssued({ code, pin: result.defaultPin });
     await cards.reload();
   }
@@ -52,7 +52,7 @@ export function AdminStudents() {
                     <td className="mono">{student.code}</td>
                     <td>{student.fullName}</td>
                     <td>{card
-                      ? <StatusPill ok={card.status === "ACTIVE"}>{card.status === "ACTIVE" ? "Đang hoạt động" : "Chưa kích hoạt / bị khóa"}</StatusPill>
+                      ? <StatusPill ok={card.status === "ACTIVE"}>{card.status === "ACTIVE" ? "Đang hoạt động" : "Đã vô hiệu hóa"}</StatusPill>
                       : <span className="pill">Chưa có thẻ</span>}</td>
                     <td className="button-row">
                       <button className="button" onClick={() => void rename(student)}>Sửa họ tên</button>
@@ -70,7 +70,7 @@ export function AdminStudents() {
       <OneTimeSecretDialog
         title={`PIN mặc định của ${issued?.code ?? ""}`}
         secret={issued?.pin ?? null}
-        note="Đưa PIN này cho sinh viên. Lần đăng nhập đầu tiên sinh viên phải đổi PIN. Nhớ kích hoạt thẻ ở trang Thẻ."
+        note="Đưa PIN này cho sinh viên. Lần đăng nhập đầu tiên sinh viên phải đổi PIN."
         onClose={() => setIssued(null)}
       />
     </>

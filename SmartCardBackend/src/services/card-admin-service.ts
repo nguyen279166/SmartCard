@@ -26,7 +26,7 @@ export class CardAdminService {
 
   /**
    * Installs an applet instance personalised with the student code, a fresh default PIN and the
-   * card's admin key, then records it (DISABLED until an admin activates it). The default PIN is
+   * card's admin key, then records it as ACTIVE: the default PIN already guards it. The PIN is
    * returned once and never stored.
    */
   issue(studentCode: string): Promise<{ card: Card; defaultPin: string }> {
@@ -53,6 +53,9 @@ export class CardAdminService {
       installed = await this.card.install(studentCode, defaultPin, adminKey);
     }
     const id = newCardId();
+    // Reset before the card goes live: nothing that can fail runs between an ACTIVE row and
+    // handing the default PIN back.
+    await this.attempts.reset(studentCode);
     try {
       await this.cards.create({ id, studentCode, instanceAid: installed.aid, publicKey: installed.publicKey, counter: 0 });
     } catch (error) {
@@ -60,7 +63,6 @@ export class CardAdminService {
       await this.card.remove(studentCode).catch(() => undefined);
       throw error;
     }
-    await this.attempts.reset(studentCode);
     return { card: (await this.cards.get(id))!, defaultPin };
   }
 

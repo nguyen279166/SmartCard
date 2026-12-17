@@ -23,10 +23,11 @@ const SELECT = `SELECT c.id, c.student_code, s.full_name, c.instance_aid, c.publ
 export class CardsRepository {
   constructor(private readonly db: Db) {}
 
+  /** New cards are ACTIVE (the one-time default PIN guards them); the column default is not used. */
   async create(card: { id: string; studentCode: string; instanceAid: string; publicKey: string; counter: number }): Promise<void> {
     try {
       await this.db.query(
-        "INSERT INTO cards (id, student_code, instance_aid, public_key, counter, status) VALUES (?, ?, ?, ?, ?, 'DISABLED')",
+        "INSERT INTO cards (id, student_code, instance_aid, public_key, counter, status) VALUES (?, ?, ?, ?, ?, 'ACTIVE')",
         [card.id, card.studentCode, card.instanceAid, card.publicKey.toLowerCase(), card.counter]);
     } catch (error) {
       if (isDuplicate(error)) {

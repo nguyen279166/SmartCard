@@ -86,7 +86,7 @@ export function authRoutes(ctx: AppContext): Router {
         throw new AppError(409, "CARD_MISMATCH", "Thẻ trên trình mô phỏng không khớp với thẻ đã cấp. Hãy liên hệ quản trị viên.");
       }
       await ctx.attempts.reset(code);
-      if (card.status !== "ACTIVE") throw new AppError(403, "CARD_INACTIVE", "Thẻ chưa được kích hoạt hoặc đã bị vô hiệu hóa.");
+      if (card.status !== "ACTIVE") throw new AppError(403, "CARD_INACTIVE", "Thẻ đã bị vô hiệu hóa. Hãy liên hệ quản trị viên.");
       return { card, mustChangePin: status.mustChangePin === true };
     });
     startSession(req, res, ctx.sessions, {
