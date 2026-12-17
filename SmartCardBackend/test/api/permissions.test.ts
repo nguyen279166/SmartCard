@@ -9,6 +9,7 @@ let clients: Record<"anonymous" | "adminMustChange" | "admin" | "studentMustChan
 
 const ADMIN_ROUTES: [string, string, unknown?][] = [
   ["GET", "/api/admin/overview"],
+  ["GET", "/api/admin/stats"],
   ["GET", "/api/admin/students"],
   ["POST", "/api/admin/students", {}],
   ["PATCH", "/api/admin/students/CT000009", { fullName: "x" }],

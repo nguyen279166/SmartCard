@@ -18,6 +18,7 @@ function serve(loginReply: (path: string, body: Record<string, string>) => Respo
       logins.push({ path, body });
       return loginReply(path, body);
     }
+    if (url.includes("/admin/stats")) return Response.json({ days: 14, daily: [], topDevices: [] });
     if (url.includes("/admin/overview")) {
       return Response.json({ students: 0, cards: { ACTIVE: 0, DISABLED: 0, REMOVED: 0 }, devicesOnLoan: 0, stockMismatches: [], lockedLogins: [], cardService: true });
     }
@@ -52,7 +53,7 @@ describe("single login form", () => {
     const logins = serve(() => Response.json({ role: "ADMIN", username: "admin", mustChangePassword: false }));
     await signIn("admin", "a long admin password");
     expect(logins).toEqual([{ path: "/api/admin/login", body: { username: "admin", password: "a long admin password" } }]);
-    expect(await screen.findByRole("heading", { name: "Phòng thí nghiệm hôm nay" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Thống kê phòng thí nghiệm" })).toBeInTheDocument();
   });
 
   it("checks the PIN shape before asking the card", async () => {

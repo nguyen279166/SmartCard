@@ -13,6 +13,7 @@ import "./styles/layout.css";
 import "./styles/components.css";
 import "./styles/pages.css";
 import "./styles/overlays.css";
+import "./styles/charts.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

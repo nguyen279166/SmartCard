@@ -79,6 +79,19 @@ export interface Overview {
   cardService: boolean;
 }
 
+export interface ActivityDay {
+  /** Calendar day in the lab's time zone, YYYY-MM-DD. */
+  date: string;
+  borrows: number;
+  returns: number;
+}
+
+export interface Stats {
+  days: number;
+  daily: ActivityDay[];
+  topDevices: { deviceId: number; name: string; borrows: number }[];
+}
+
 export interface CardProfile {
   name: string;
   dateOfBirth: string;

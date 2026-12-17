@@ -128,3 +128,13 @@ test("overview and transaction filters", async () => {
   assert.ok(filtered.items.length >= 1 && filtered.items.every((tx: any) => tx.studentCode === "AT200005"));
   assert.equal((await admin.get("/api/admin/transactions?student=bad")).status, 400);
 });
+
+test("stats: daily activity for 7, 14 or 30 days; other windows are refused", async () => {
+  const stats = (await admin.get("/api/admin/stats?days=7")).body;
+  assert.equal(stats.days, 7);
+  assert.equal(stats.daily.length, 7);
+  assert.ok(stats.daily.at(-1).borrows >= 1, "the borrows made earlier in this file count today");
+  assert.ok(stats.topDevices.length >= 1);
+  assert.equal((await admin.get("/api/admin/stats")).body.daily.length, 14, "14 days by default");
+  for (const bad of ["0", "31", "abc", "7.5"]) assert.equal((await admin.get(`/api/admin/stats?days=${bad}`)).status, 400, bad);
+});

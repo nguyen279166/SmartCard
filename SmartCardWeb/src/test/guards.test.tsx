@@ -14,6 +14,7 @@ function serve(me: Me | null) {
       return me ? Response.json(me) : Response.json({ code: "UNAUTHENTICATED", message: "Hãy đăng nhập." }, { status: 401 });
     }
     if (url.includes("/transactions") || url.includes("/admin/students")) return Response.json({ items: [], total: 0, page: 1, pageSize: 25 });
+    if (url.includes("/admin/stats")) return Response.json({ days: 14, daily: [], topDevices: [] });
     if (url.includes("/admin/overview")) {
       return Response.json({ students: 0, cards: { ACTIVE: 0, DISABLED: 0, REMOVED: 0 }, devicesOnLoan: 0, stockMismatches: [], lockedLogins: [], cardService: true });
     }
@@ -45,7 +46,7 @@ describe("route guards", () => {
   it("keeps an admin out of the student area", async () => {
     serve(admin);
     open("/student/borrow");
-    expect(await screen.findByRole("heading", { name: "Phòng thí nghiệm hôm nay" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Thống kê phòng thí nghiệm" })).toBeInTheDocument();
   });
 
   it("forces an admin with the seeded password to the password page", async () => {

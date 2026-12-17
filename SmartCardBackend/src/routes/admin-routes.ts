@@ -5,6 +5,8 @@ import { AppError } from "../errors";
 import { positiveId } from "../http/validate";
 import { studentCode } from "../repositories/students-repository";
 
+const STATS_WINDOWS = [7, 14, 30];
+
 export function adminRoutes(ctx: AppContext): Router {
   const router = Router();
   router.use(requireAdmin());
@@ -20,6 +22,12 @@ export function adminRoutes(ctx: AppContext): Router {
       lockedLogins: await ctx.attempts.locked(ctx.config.studentLock.maxFailures),
       cardService: await ctx.card.healthy(),
     });
+  });
+
+  router.get("/stats", async (req, res) => {
+    const days = req.query.days === undefined ? 14 : Number(req.query.days);
+    if (!STATS_WINDOWS.includes(days)) throw new AppError(400, "INVALID_DAYS", "Chỉ xem được 7, 14 hoặc 30 ngày.");
+    res.json({ days, ...(await ctx.transactions.activity(days)) });
   });
 
   router.get("/students", async (req, res) => {

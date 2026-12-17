@@ -17,6 +17,17 @@ export interface TransactionView {
   createdAt: Date;
 }
 
+/** The lab runs on Vietnam time (UTC+7, no daylight saving); the database stores UTC. */
+const LAB_UTC_OFFSET_HOURS = 7;
+const LAB_UTC_OFFSET_MS = LAB_UTC_OFFSET_HOURS * 3_600_000;
+const DAY_MS = 86_400_000;
+const TOP_DEVICES = 6;
+
+export interface ActivityStats {
+  daily: { date: string; borrows: number; returns: number }[];
+  topDevices: { deviceId: number; name: string; borrows: number }[];
+}
+
 export class TransactionsRepository {
   constructor(private readonly db: Db) {}
 
@@ -38,6 +49,38 @@ export class TransactionsRepository {
     return rows.map((row) => ({
       deviceId: row.id, name: row.name, onLoanByStock: Number(row.by_stock), onLoanByLedger: Number(row.by_ledger),
     }));
+  }
+
+  /**
+   * Borrows and returns per day over the last `days` days (today included), counted in the lab's
+   * time zone, one row per day even when nothing happened; plus the most borrowed devices.
+   */
+  async activity(days: number, now: Date = new Date()): Promise<ActivityStats> {
+    // Days as the lab sees them: shift UTC by the zone, then take the calendar date.
+    const localToday = new Date(now.getTime() + LAB_UTC_OFFSET_MS);
+    localToday.setUTCHours(0, 0, 0, 0);
+    const firstDay = new Date(localToday.getTime() - (days - 1) * DAY_MS);
+    const since = new Date(firstDay.getTime() - LAB_UTC_OFFSET_MS);
+    const until = new Date(since.getTime() + days * DAY_MS);
+
+    const [perDay] = await this.db.query<RowDataPacket[]>(
+      `SELECT DATE_FORMAT(created_at + INTERVAL ? HOUR, '%Y-%m-%d') AS day, action, COUNT(*) AS n
+       FROM transactions WHERE created_at >= ? AND created_at < ? GROUP BY day, action`, [LAB_UTC_OFFSET_HOURS, since, until]);
+    const [top] = await this.db.query<RowDataPacket[]>(
+      `SELECT d.id, d.name, COUNT(*) AS n FROM transactions t JOIN devices d ON d.id = t.device_id
+       WHERE t.action = 'BORROW' AND t.created_at >= ? AND t.created_at < ?
+       GROUP BY d.id, d.name ORDER BY n DESC, d.name LIMIT ?`, [since, until, TOP_DEVICES]);
+
+    const daily = Array.from({ length: days }, (_, index) => ({
+      date: new Date(firstDay.getTime() + index * DAY_MS).toISOString().slice(0, 10), borrows: 0, returns: 0,
+    }));
+    const byDate = new Map(daily.map((day) => [day.date, day]));
+    for (const row of perDay) {
+      const day = byDate.get(row.day);
+      if (!day) continue; // cannot happen inside [since, until); kept as a guard
+      if (row.action === "BORROW") day.borrows = Number(row.n); else day.returns = Number(row.n);
+    }
+    return { daily, topDevices: top.map((row) => ({ deviceId: row.id, name: row.name, borrows: Number(row.n) })) };
   }
 
   async list(filter: { studentCode?: string; deviceId?: number; page?: unknown }): Promise<Page<TransactionView>> {
