@@ -1,0 +1,58 @@
+/** Runtime settings read once from the environment; secrets never get default values. */
+export interface AppConfig {
+  /** Master secret for per-card admin keys: HMAC-SHA256(master, studentCode)[0..15]. */
+  cardMasterKey: Buffer;
+  /** Host names (without port) the API answers to; anything else is refused. */
+  allowedHosts: string[];
+  sessionTtlMs: number;
+  studentLock: { maxFailures: number; lockMs: number };
+  adminLock: { maxFailures: number; lockMs: number };
+}
+
+export interface ServerConfig extends AppConfig {
+  port: number;
+  databaseUrl: string;
+  adminUsername: string;
+  adminPassword: string;
+  cardServiceUrl: string;
+  cardServiceToken: string;
+}
+
+export const DEFAULT_LOCKS = {
+  studentLock: { maxFailures: 2, lockMs: 5 * 60_000 },
+  adminLock: { maxFailures: 5, lockMs: 5 * 60_000 },
+};
+
+function required(env: NodeJS.ProcessEnv, name: string): string {
+  const value = env[name];
+  if (!value) throw new Error(`${name} is required (see .env.example)`);
+  return value;
+}
+
+export function masterKey(value: string): Buffer {
+  if (!/^[0-9a-fA-F]{64,128}$/.test(value)) {
+    throw new Error("CARD_MASTER_KEY must be 64 to 128 hex characters (32 to 64 random bytes)");
+  }
+  return Buffer.from(value, "hex");
+}
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
+  const adminPassword = required(env, "ADMIN_PASSWORD");
+  if (adminPassword.length < 12) throw new Error("ADMIN_PASSWORD must be at least 12 characters");
+  const cardServiceToken = required(env, "CARD_SERVICE_TOKEN");
+  if (cardServiceToken.length < 24) throw new Error("CARD_SERVICE_TOKEN must be at least 24 characters");
+  const port = Number(env.PORT ?? 3456);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("PORT must be a TCP port");
+  return {
+    port,
+    databaseUrl: required(env, "DATABASE_URL"),
+    adminUsername: env.ADMIN_USERNAME ?? "admin",
+    adminPassword,
+    cardServiceUrl: required(env, "CARD_SERVICE_URL").replace(/\/+$/, ""),
+    cardServiceToken,
+    cardMasterKey: masterKey(required(env, "CARD_MASTER_KEY")),
+    allowedHosts: (env.ALLOWED_HOSTS ?? "localhost,127.0.0.1,[::1]").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean),
+    sessionTtlMs: 15 * 60_000,
+    ...DEFAULT_LOCKS,
+  };
+}

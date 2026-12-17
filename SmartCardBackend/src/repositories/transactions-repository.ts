@@ -19,6 +19,26 @@ export interface TransactionView {
 export class TransactionsRepository {
   constructor(private readonly db: Db) {}
 
+  /** Units each device a card still holds according to the ledger (borrows minus returns). */
+  async openLoans(cardId: string): Promise<{ deviceId: number; cardCode: string; units: number }[]> {
+    const [rows] = await this.db.query<RowDataPacket[]>(
+      `SELECT t.device_id, d.card_code, SUM(IF(t.action = 'BORROW', 1, -1)) AS units
+       FROM transactions t JOIN devices d ON d.id = t.device_id
+       WHERE t.card_id = ? GROUP BY t.device_id, d.card_code HAVING units > 0`, [cardId]);
+    return rows.map((row) => ({ deviceId: row.device_id, cardCode: row.card_code, units: Number(row.units) }));
+  }
+
+  /** Devices whose stock disagrees with the ledger: total - available should equal units on loan. */
+  async stockMismatches(): Promise<{ deviceId: number; name: string; onLoanByStock: number; onLoanByLedger: number }[]> {
+    const [rows] = await this.db.query<RowDataPacket[]>(
+      `SELECT d.id, d.name, d.total - d.available AS by_stock, COALESCE(SUM(CASE t.action WHEN 'BORROW' THEN 1 WHEN 'RETURN' THEN -1 ELSE 0 END), 0) AS by_ledger
+       FROM devices d LEFT JOIN transactions t ON t.device_id = d.id
+       GROUP BY d.id, d.name, d.total, d.available HAVING by_stock <> by_ledger`);
+    return rows.map((row) => ({
+      deviceId: row.id, name: row.name, onLoanByStock: Number(row.by_stock), onLoanByLedger: Number(row.by_ledger),
+    }));
+  }
+
   async list(filter: { studentCode?: string; deviceId?: number; page?: unknown }): Promise<Page<TransactionView>> {
     const page = pageNumber(filter.page);
     const conditions: string[] = [];

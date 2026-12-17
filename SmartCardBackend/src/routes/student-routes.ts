@@ -1,0 +1,102 @@
+import { timingSafeEqual } from "node:crypto";
+import { Response, Router } from "express";
+import { AppContext } from "../app-context";
+import { StudentSession } from "../auth/session-store";
+import { endSession, studentOf } from "../auth/require-role";
+import { AppError } from "../errors";
+import { cardProfile, pin, positiveId } from "../http/validate";
+import { performCardTransaction } from "../services/inventory-transaction-service";
+
+/** Card answers that mean the held PIN no longer works: the session must end. */
+const SESSION_ENDING = new Set(["PIN_INVALID", "PIN_BLOCKED", "NOT_AUTHORIZED"]);
+
+export function studentRoutes(ctx: AppContext): Router {
+  const router = Router();
+
+  /** Student session whose card is still the active one; otherwise the session ends. */
+  async function active(req: Parameters<typeof endSession>[0], res: Response, allowPinChange = false) {
+    const session = studentOf(res, { allowPinChange });
+    const card = await ctx.cards.get(session.cardId);
+    if (!card || card.status !== "ACTIVE") {
+      endSession(req, res, ctx.sessions);
+      throw new AppError(403, "CARD_INACTIVE", "Thẻ đã bị vô hiệu hóa hoặc gỡ. Hãy liên hệ quản trị viên.");
+    }
+    return { session, card, pin: ctx.pins.open(session.pin) };
+  }
+
+  /** Runs a card call; if the card rejects the held PIN, every session of this student ends. */
+  async function onCard<T>(session: StudentSession, call: () => Promise<T>): Promise<T> {
+    try {
+      return await call();
+    } catch (error) {
+      if (error instanceof AppError && SESSION_ENDING.has(error.code)) {
+        ctx.sessions.destroyWhere((other) => other.role === "STUDENT" && other.studentCode === session.studentCode);
+        throw new AppError(401, error.code, error.code === "PIN_BLOCKED" ? error.message : "Phiên thẻ không còn hợp lệ. Hãy đăng nhập lại.");
+      }
+      throw error;
+    }
+  }
+
+  router.post("/pin", async (req, res) => {
+    const { session, pin: held } = await active(req, res, true);
+    const currentPin = pin(req.body?.currentPin, "PIN hiện tại");
+    const newPin = pin(req.body?.newPin, "PIN mới");
+    // Checked here so a typo never reaches the card and costs one of its 3 tries.
+    if (!timingSafeEqual(Buffer.from(currentPin), Buffer.from(held))) {
+      throw new AppError(400, "WRONG_PIN", "PIN hiện tại không đúng.");
+    }
+    if (newPin === currentPin) throw new AppError(400, "SAME_PIN", "PIN mới phải khác PIN hiện tại.");
+    await onCard(session, () => ctx.card.changePin(session.studentCode, currentPin, newPin));
+    // Other sessions still hold the old PIN; using it would burn the card's tries.
+    ctx.sessions.destroyWhere((other) => other.role === "STUDENT" && other.studentCode === session.studentCode && other !== session);
+    session.pin = ctx.pins.seal(newPin);
+    session.mustChangePin = false;
+    res.json({ ok: true });
+  });
+
+  router.get("/me", async (req, res) => {
+    const { session, card, pin: held } = await active(req, res);
+    const status = await onCard(session, () => ctx.card.verify(session.studentCode, held));
+    const profile = await onCard(session, () => ctx.card.profile(session.studentCode, held));
+    const devices = await ctx.devices.list({ includeArchived: true });
+    res.json({
+      studentCode: session.studentCode,
+      fullName: card.studentName,
+      card: { id: card.id, status: card.status, triesLeft: status.triesLeft, counter: status.counter },
+      profile,
+      holding: status.holding.map((code) => {
+        const device = devices.find((d) => d.cardCode === code);
+        return { cardCode: code, deviceId: device?.id ?? null, name: device?.name ?? code };
+      }),
+    });
+  });
+
+  router.put("/profile", async (req, res) => {
+    const { session, pin: held } = await active(req, res);
+    const profile = cardProfile(req.body);
+    await onCard(session, () => ctx.card.updateProfile(session.studentCode, held, profile));
+    res.json({ ok: true });
+  });
+
+  for (const action of ["BORROW", "RETURN"] as const) {
+    router.post(action === "BORROW" ? "/borrow" : "/return", async (req, res) => {
+      const { session, card, pin: held } = await active(req, res);
+      const deviceId = positiveId(req.body?.deviceId, "Thiết bị");
+      if (req.body?.quantity !== undefined && req.body.quantity !== 1) {
+        throw new AppError(400, "INVALID_QUANTITY", "Mỗi lần chỉ mượn hoặc trả 1 thiết bị.");
+      }
+      const tx = await performCardTransaction(ctx.db, { cardId: card.id, deviceId, action }, ({ device }) =>
+        onCard(session, () => action === "BORROW"
+          ? ctx.card.borrow(session.studentCode, held, device.cardCode)
+          : ctx.card.giveBack(session.studentCode, held, device.cardCode)));
+      res.status(201).json(tx);
+    });
+  }
+
+  router.get("/transactions", async (req, res) => {
+    const { session } = await active(req, res);
+    res.json(await ctx.transactions.list({ studentCode: session.studentCode, page: req.query.page }));
+  });
+
+  return router;
+}
