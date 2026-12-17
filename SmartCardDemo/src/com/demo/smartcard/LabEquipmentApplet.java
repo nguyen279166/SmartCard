@@ -29,13 +29,15 @@ import javacardx.crypto.Cipher;
  *   21 GET ENC PROFILE   -> salt(16) IV(16) ciphertext(160)
  *   22 UPDATE PROFILE    profile(160), bytes 0..7 forced to studentId
  *   30 BORROW / 31 RETURN equipmentId(4) -> payload(16) || ECDSA signature
- *                        already holding: 6A89, not holding: 6A83, list full: 6A84
+ *                        already holding: 6A89, not holding: 6A83, list full: 6A84, counter exhausted: 6A8A
  *   32 GET HOLDING       -> count(1) ids(4 each)
  *   33 GET STATUS        -> status(1) counter(2) mustChangePin(1) triesLeft(1)   (no PIN needed)
  *   40 GET PUBLIC KEY    -> uncompressed P-256 point (65)                         (no PIN needed)
  *   50 GET CHALLENGE     -> challenge(16), single use
- *   51 ADMIN UNBLOCK     AES-128-ECB(adminKey, challenge)(16) || newPin(6)
+ *   51 ADMIN UNBLOCK     AES-128-ECB(adminKey, challenge XOR pad(newPin))(16) || newPin(6)
+ *                        rejected: 6300. The cryptogram binds the new PIN to this challenge.
  *
+ * SELECT answers "LC" (4C 43) so the host can tell this applet from the card manager.
  * While mustChangePin is set (after install and after unblock), commands 20-32 return 6985.
  * Signed payload: studentId(8) action(1) equipmentId(4) quantity(1) counter(2).
  */
@@ -60,7 +62,6 @@ public class LabEquipmentApplet extends Applet {
     private static final short EQUIPMENT_ID_LENGTH = (short) 4;
     private static final byte MAX_EQUIPMENT = (byte) 8;
     private static final byte PIN_TRY_LIMIT = (byte) 3;
-    private static final byte UNBLOCK_TRY_LIMIT = (byte) 5;
     private static final byte ROLE_BORROWER = (byte) 0x01;
     private static final byte ACTION_BORROW = (byte) 0x01;
     private static final byte ACTION_RETURN = (byte) 0x02;
@@ -71,6 +72,10 @@ public class LabEquipmentApplet extends Applet {
     private static final byte STATUS_OFFLINE = (byte) 0x01;
     private static final short SW_PIN_TRIES_BASE = (short) 0x63C0;
     private static final short SW_ALREADY_HOLDING = (short) 0x6A89;
+    private static final short SW_COUNTER_EXHAUSTED = (short) 0x6A8A;
+    private static final short SW_ADMIN_REJECTED = (short) 0x6300;
+    private static final short MAX_COUNTER = (short) 0xFFFF;
+    private static final byte[] SELECT_MARKER = {(byte) 'L', (byte) 'C'};
 
     private final OwnerPIN pin;
     private final byte[] studentId;
@@ -85,7 +90,6 @@ public class LabEquipmentApplet extends Applet {
     private final byte[] scratch;
     private final ProfileStore profile;
     private boolean mustChangePin;
-    private byte unblockFailures;
     private byte holdingCount;
     private short transactionCounter;
     private byte cardStatus;
@@ -101,7 +105,6 @@ public class LabEquipmentApplet extends Applet {
         studentId = new byte[STUDENT_ID_LENGTH];
         Util.arrayCopy(data, offset, studentId, (short) 0, STUDENT_ID_LENGTH);
         short pinOffset = (short) (offset + STUDENT_ID_LENGTH);
-        requireDigits(data, pinOffset);
 
         adminKey = (AESKey) KeyBuilder.buildKey(KeyBuilder.TYPE_AES, KeyBuilder.LENGTH_AES_128, false);
         adminKey.setKey(data, (short) (pinOffset + PIN_LENGTH));
@@ -115,31 +118,44 @@ public class LabEquipmentApplet extends Applet {
         profile.reset(studentId, data, pinOffset);
 
         holding = new byte[(short) (MAX_EQUIPMENT * EQUIPMENT_ID_LENGTH)];
-        signedPayload = new byte[SIGNED_PAYLOAD_LENGTH];
+        signedPayload = JCSystem.makeTransientByteArray(SIGNED_PAYLOAD_LENGTH, JCSystem.CLEAR_ON_DESELECT);
         mustChangePin = true;
         cardStatus = STATUS_READY;
     }
 
     /** bArray holds GP install data: [Li AID] [Lc control] [La applet data]. */
     public static void install(byte[] bArray, short bOffset, byte bLength) {
-        short aidLength = bArray[bOffset];
+        short end = (short) (bOffset + (bLength & 0xFF));
+        short aidLength = (short) (bArray[bOffset] & 0xFF);
         short controlOffset = (short) (bOffset + 1 + aidLength);
-        short dataLengthOffset = (short) (controlOffset + 1 + bArray[controlOffset]);
-        short dataLength = bArray[dataLengthOffset];
+        if (aidLength < 5 || aidLength > 16 || controlOffset >= end) {
+            ISOException.throwIt(ISO7816.SW_WRONG_DATA);
+        }
+        short dataLengthOffset = (short) (controlOffset + 1 + (bArray[controlOffset] & 0xFF));
+        if (dataLengthOffset >= end) {
+            ISOException.throwIt(ISO7816.SW_WRONG_DATA);
+        }
+        short dataLength = (short) (bArray[dataLengthOffset] & 0xFF);
         short dataOffset = (short) (dataLengthOffset + 1);
         // Some loaders keep the GP "C9 len" wrapper around the applet data.
-        if (dataLength == (short) (INSTALL_DATA_LENGTH + 2) && bArray[dataOffset] == (byte) 0xC9) {
+        if (dataLength == (short) (INSTALL_DATA_LENGTH + 2) && bArray[dataOffset] == (byte) 0xC9
+                && bArray[(short) (dataOffset + 1)] == (byte) INSTALL_DATA_LENGTH) {
             dataOffset += 2;
             dataLength -= 2;
         }
-        if (dataLength != INSTALL_DATA_LENGTH) {
+        if (dataLength != INSTALL_DATA_LENGTH || (short) (dataOffset + dataLength) > end) {
             ISOException.throwIt(ISO7816.SW_WRONG_LENGTH);
         }
+        // Validate everything before allocating persistent objects that could never be freed.
+        requireStudentCode(bArray, dataOffset);
+        requireDigits(bArray, (short) (dataOffset + STUDENT_ID_LENGTH));
         new LabEquipmentApplet(bArray, dataOffset).register(bArray, (short) (bOffset + 1), (byte) aidLength);
     }
 
     public void process(APDU apdu) {
         if (selectingApplet()) {
+            Util.arrayCopyNonAtomic(SELECT_MARKER, (short) 0, apdu.getBuffer(), (short) 0, (short) 2);
+            apdu.setOutgoingAndSend((short) 0, (short) 2);
             return;
         }
         byte[] buffer = apdu.getBuffer();
@@ -199,8 +215,9 @@ public class LabEquipmentApplet extends Applet {
         if (Util.arrayCompare(buffer, ISO7816.OFFSET_CDATA, buffer, newPin, PIN_LENGTH) == 0) {
             ISOException.throwIt(ISO7816.SW_WRONG_DATA);
         }
-        profile.reencrypt(buffer, ISO7816.OFFSET_CDATA, newPin);
+        // One transaction: a tear must never leave the profile keyed to a PIN the card does not accept.
         JCSystem.beginTransaction();
+        profile.reencrypt(buffer, ISO7816.OFFSET_CDATA, newPin);
         pin.update(buffer, newPin, (byte) PIN_LENGTH);
         mustChangePin = false;
         JCSystem.commitTransaction();
@@ -219,9 +236,6 @@ public class LabEquipmentApplet extends Applet {
     private void adminUnblock(APDU apdu) {
         byte[] buffer = apdu.getBuffer();
         short received = ProfileStore.receiveIncoming(apdu, (short) (CHALLENGE_LENGTH + PIN_LENGTH));
-        if (unblockFailures >= UNBLOCK_TRY_LIMIT) {
-            ISOException.throwIt(ISO7816.SW_FILE_INVALID);
-        }
         boolean challengeIssued = challenge[CHALLENGE_LENGTH] == (byte) 1;
         challenge[CHALLENGE_LENGTH] = (byte) 0;
         if (received != (short) (CHALLENGE_LENGTH + PIN_LENGTH)) {
@@ -229,24 +243,29 @@ public class LabEquipmentApplet extends Applet {
         }
         short newPin = (short) (ISO7816.OFFSET_CDATA + CHALLENGE_LENGTH);
         requireDigits(buffer, newPin);
-        boolean valid = false;
-        if (challengeIssued) {
-            adminCipher.init(adminKey, Cipher.MODE_ENCRYPT);
-            adminCipher.doFinal(challenge, (short) 0, CHALLENGE_LENGTH, scratch, (short) 0);
-            valid = Util.arrayCompare(scratch, (short) 0, buffer, ISO7816.OFFSET_CDATA, CHALLENGE_LENGTH) == 0;
+        if (!challengeIssued) {
+            ISOException.throwIt(SW_ADMIN_REJECTED);
         }
-        if (!valid) {
-            unblockFailures++;
-            ISOException.throwIt(ISO7816.SW_SECURITY_STATUS_NOT_SATISFIED);
+        // Expected cryptogram = AES(adminKey, challenge XOR (newPin || zeros)).
+        for (short i = 0; i < PIN_LENGTH; i++) {
+            challenge[i] ^= buffer[(short) (newPin + i)];
         }
+        adminCipher.init(adminKey, Cipher.MODE_ENCRYPT);
+        adminCipher.doFinal(challenge, (short) 0, CHALLENGE_LENGTH, scratch, (short) 0);
+        byte difference = 0;
+        for (short i = 0; i < CHALLENGE_LENGTH; i++) {
+            difference |= (byte) (scratch[i] ^ buffer[(short) (ISO7816.OFFSET_CDATA + i)]);
+        }
+        if (difference != 0) {
+            ISOException.throwIt(SW_ADMIN_REJECTED);
+        }
+        // The old profile key came from the forgotten PIN, so the profile restarts empty.
         JCSystem.beginTransaction();
-        unblockFailures = 0;
         pin.resetAndUnblock();
         pin.update(buffer, newPin, (byte) PIN_LENGTH);
         mustChangePin = true;
-        JCSystem.commitTransaction();
-        // The old profile key came from the forgotten PIN, so the profile restarts empty.
         profile.reset(studentId, buffer, newPin);
+        JCSystem.commitTransaction();
     }
 
     private void requireReady() {
@@ -255,6 +274,21 @@ public class LabEquipmentApplet extends Applet {
         }
         if (mustChangePin) {
             ISOException.throwIt(ISO7816.SW_CONDITIONS_NOT_SATISFIED);
+        }
+    }
+
+    /** CT, DT or AT followed by six digits. */
+    private static void requireStudentCode(byte[] source, short offset) {
+        byte first = source[offset];
+        if ((first != (byte) 'C' && first != (byte) 'D' && first != (byte) 'A')
+                || source[(short) (offset + 1)] != (byte) 'T') {
+            ISOException.throwIt(ISO7816.SW_WRONG_DATA);
+        }
+        for (short i = 2; i < STUDENT_ID_LENGTH; i++) {
+            byte digit = source[(short) (offset + i)];
+            if (digit < (byte) '0' || digit > (byte) '9') {
+                ISOException.throwIt(ISO7816.SW_WRONG_DATA);
+            }
         }
     }
 
@@ -280,49 +314,46 @@ public class LabEquipmentApplet extends Applet {
         if (apdu.setIncomingAndReceive() != EQUIPMENT_ID_LENGTH) {
             ISOException.throwIt(ISO7816.SW_WRONG_LENGTH);
         }
+        if (transactionCounter == MAX_COUNTER) {
+            ISOException.throwIt(SW_COUNTER_EXHAUSTED);
+        }
         short position = findEquipment(buffer, ISO7816.OFFSET_CDATA);
+        if (borrow && position >= 0) {
+            ISOException.throwIt(SW_ALREADY_HOLDING);
+        }
+        if (borrow && holdingCount >= MAX_EQUIPMENT) {
+            ISOException.throwIt(ISO7816.SW_FILE_FULL);
+        }
+        if (!borrow && position < 0) {
+            ISOException.throwIt(ISO7816.SW_RECORD_NOT_FOUND);
+        }
+        short nextCounter = (short) (transactionCounter + 1);
+        Util.arrayCopyNonAtomic(studentId, (short) 0, signedPayload, (short) 0, STUDENT_ID_LENGTH);
+        signedPayload[8] = borrow ? ACTION_BORROW : ACTION_RETURN;
+        Util.arrayCopyNonAtomic(buffer, ISO7816.OFFSET_CDATA, signedPayload, (short) 9, EQUIPMENT_ID_LENGTH);
+        signedPayload[13] = (byte) 1;
+        Util.setShort(signedPayload, (short) 14, nextCounter);
+
+        // State changes and the signature succeed together: if signing fails, nothing is committed.
         JCSystem.beginTransaction();
         if (borrow) {
-            if (position >= 0) {
-                JCSystem.abortTransaction();
-                ISOException.throwIt(SW_ALREADY_HOLDING);
-            }
-            if (holdingCount >= MAX_EQUIPMENT) {
-                JCSystem.abortTransaction();
-                ISOException.throwIt(ISO7816.SW_FILE_FULL);
-            }
-            Util.arrayCopy(buffer, ISO7816.OFFSET_CDATA, holding,
+            Util.arrayCopy(signedPayload, (short) 9, holding,
                     (short) (holdingCount * EQUIPMENT_ID_LENGTH), EQUIPMENT_ID_LENGTH);
             holdingCount++;
         } else {
-            if (position < 0) {
-                JCSystem.abortTransaction();
-                ISOException.throwIt(ISO7816.SW_RECORD_NOT_FOUND);
-            }
             short last = (short) ((holdingCount - 1) * EQUIPMENT_ID_LENGTH);
             if (position != last) {
                 Util.arrayCopy(holding, last, holding, position, EQUIPMENT_ID_LENGTH);
             }
             holdingCount--;
         }
-        transactionCounter++;
+        transactionCounter = nextCounter;
         cardStatus = STATUS_OFFLINE;
-        JCSystem.commitTransaction();
-
-        Util.arrayCopyNonAtomic(studentId, (short) 0, signedPayload, (short) 0, STUDENT_ID_LENGTH);
-        signedPayload[8] = borrow ? ACTION_BORROW : ACTION_RETURN;
-        Util.arrayCopyNonAtomic(buffer, ISO7816.OFFSET_CDATA, signedPayload, (short) 9, EQUIPMENT_ID_LENGTH);
-        signedPayload[13] = (byte) 1;
-        Util.setShort(signedPayload, (short) 14, transactionCounter);
-        sendSignedTransaction(apdu);
-    }
-
-    private void sendSignedTransaction(APDU apdu) {
-        byte[] buffer = apdu.getBuffer();
-        Util.arrayCopyNonAtomic(signedPayload, (short) 0, buffer, (short) 0, SIGNED_PAYLOAD_LENGTH);
         signer.init(signingKeyPair.getPrivate(), Signature.MODE_SIGN);
         short signatureLength = signer.sign(signedPayload, (short) 0, SIGNED_PAYLOAD_LENGTH,
                 buffer, SIGNED_PAYLOAD_LENGTH);
+        JCSystem.commitTransaction();
+        Util.arrayCopyNonAtomic(signedPayload, (short) 0, buffer, (short) 0, SIGNED_PAYLOAD_LENGTH);
         apdu.setOutgoingAndSend((short) 0, (short) (SIGNED_PAYLOAD_LENGTH + signatureLength));
     }
 

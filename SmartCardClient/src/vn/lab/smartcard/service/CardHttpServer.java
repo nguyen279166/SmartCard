@@ -37,9 +37,12 @@ public final class CardHttpServer {
     }
 
     public static CardHttpServer start(String host, int port, String token, CardService cards) throws IOException {
-        if (token == null || token.length() < 12) {
-            throw new IllegalArgumentException("CARD_SERVICE_TOKEN must be at least 12 characters");
+        if (token == null || token.length() < 24) {
+            throw new IllegalArgumentException("CARD_SERVICE_TOKEN must be at least 24 characters");
         }
+        // Drop clients that hold a request open: 8 slow bodies must not pin every worker thread.
+        System.setProperty("sun.net.httpserver.maxReqTime", "15");
+        System.setProperty("sun.net.httpserver.maxRspTime", "30");
         HttpServer http = HttpServer.create(new InetSocketAddress(host, port), 0);
         CardHttpServer server = new CardHttpServer(http, token, cards);
         http.createContext("/", server::handle);
@@ -83,7 +86,7 @@ public final class CardHttpServer {
         } catch (CardError failure) {
             send(exchange, failure.httpStatus(), error(failure.code(), failure.getMessage()));
         } catch (Exception unexpected) {
-            System.err.println("Card service error: " + unexpected);
+            System.err.println("Card service error: " + unexpected.getClass().getName());
             send(exchange, 500, error("INTERNAL", "Unexpected card service error"));
         } finally {
             exchange.close();
@@ -185,9 +188,14 @@ public final class CardHttpServer {
                     continue;
                 }
                 int split = pair.indexOf('=');
-                String key = URLDecoder.decode(split < 0 ? pair : pair.substring(0, split), StandardCharsets.UTF_8);
-                String value = split < 0 ? "" : URLDecoder.decode(pair.substring(split + 1), StandardCharsets.UTF_8);
-                form.put(key, value);
+                try {
+                    String key = URLDecoder.decode(split < 0 ? pair : pair.substring(0, split), StandardCharsets.UTF_8);
+                    String value = split < 0 ? "" : URLDecoder.decode(pair.substring(split + 1), StandardCharsets.UTF_8);
+                    form.put(key, value);
+                } catch (IllegalArgumentException malformed) {
+                    // The decoder's message quotes part of the input (maybe a PIN), so it is not passed on.
+                    throw CardError.invalid("Malformed form encoding");
+                }
             }
             return form;
         }

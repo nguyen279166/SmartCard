@@ -13,7 +13,9 @@ import javacardx.crypto.Cipher;
 
 /**
  * Card-holder profile, stored only as AES-128-CBC ciphertext.
- * Key = SHA-256(PIN || salt)[0..15]; it is derived after each successful PIN check.
+ * Key = SHA-256(PIN || salt)[0..15]; it is derived after each successful PIN check and lives only
+ * in transient memory. With a 6-digit PIN and no key stretching, the ciphertext alone would fall to
+ * an offline search: the profile protects against casual reads, not against a full card dump.
  *
  * Plaintext layout (160 bytes): studentId(8) name(32) dateOfBirth(10) address(48)
  * insuranceNumber(16) photo(44) reserved(2).
@@ -38,7 +40,8 @@ final class ProfileStore {
     ProfileStore(RandomData random, short pinLength) {
         this.random = random;
         this.pinLength = pinLength;
-        key = (AESKey) KeyBuilder.buildKey(KeyBuilder.TYPE_AES, KeyBuilder.LENGTH_AES_128, false);
+        // Transient: the PIN-derived key must never be persisted, or a card dump would bypass the PIN.
+        key = (AESKey) KeyBuilder.buildKey(KeyBuilder.TYPE_AES_TRANSIENT_DESELECT, KeyBuilder.LENGTH_AES_128, false);
         cipher = Cipher.getInstance(Cipher.ALG_AES_BLOCK_128_CBC_NOPAD, false);
         digest = MessageDigest.getInstance(MessageDigest.ALG_SHA_256, false);
         salt = new byte[SALT_LENGTH];

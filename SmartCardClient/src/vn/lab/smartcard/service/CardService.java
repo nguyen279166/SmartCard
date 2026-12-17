@@ -3,11 +3,12 @@ package vn.lab.smartcard.service;
 import java.nio.file.Path;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Runs every card operation on one thread: the simulator accepts a single connection and an APDU
@@ -17,11 +18,7 @@ public final class CardService implements AutoCloseable {
     private final CardOperations operations;
     private final Path capFile;
     private final long timeoutMillis;
-    private final ExecutorService executor = Executors.newSingleThreadExecutor(runnable -> {
-        Thread thread = new Thread(runnable, "card-apdu");
-        thread.setDaemon(true);
-        return thread;
-    });
+    private ThreadPoolExecutor executor = newExecutor();
     private boolean packageLoaded;
 
     public CardService(CardOperations operations, Path capFile, long timeoutMillis) {
@@ -50,17 +47,28 @@ public final class CardService implements AutoCloseable {
                 }
                 return true;
             });
-        } catch (CardError error) {
+        } catch (RuntimeException error) {
             return false;
         }
     }
 
     public <T> T run(Callable<T> work) {
-        Future<T> future = executor.submit(work);
+        ThreadPoolExecutor current = executor;
+        AtomicBoolean started = new AtomicBoolean();
+        Future<T> future = current.submit(() -> {
+            started.set(true);
+            return work.call();
+        });
         try {
             return future.get(timeoutMillis, TimeUnit.MILLISECONDS);
         } catch (TimeoutException timeout) {
-            future.cancel(true);
+            future.cancel(false);
+            if (started.get()) {
+                // The APDU thread is stuck in socket I/O: drop the connection and start a new thread.
+                resetConnection(current);
+                throw new CardError("OUTCOME_UNKNOWN", 504,
+                        "Card did not answer in time; the operation may have completed, re-read the card");
+            }
             throw new CardError("BUSY", 503, "Card is busy, try again");
         } catch (ExecutionException failed) {
             if (failed.getCause() instanceof CardError error) {
@@ -71,6 +79,25 @@ public final class CardService implements AutoCloseable {
             Thread.currentThread().interrupt();
             throw new CardError("BUSY", 503, "Card request interrupted");
         }
+    }
+
+    private synchronized void resetConnection(ThreadPoolExecutor stuck) {
+        if (executor != stuck) {
+            return;
+        }
+        executor = newExecutor();
+        stuck.shutdownNow();
+        operations.closeTransport();
+    }
+
+    private static ThreadPoolExecutor newExecutor() {
+        ThreadPoolExecutor created = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<>(),
+                runnable -> {
+                    Thread thread = new Thread(runnable, "card-apdu");
+                    thread.setDaemon(true);
+                    return thread;
+                });
+        return created;
     }
 
     public CardOperations operations() {

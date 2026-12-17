@@ -13,7 +13,7 @@ import static vn.lab.smartcard.service.TestSupport.check;
 
 /** HTTP contract of the card service against a fresh simulator on SIMULATOR_PORT. */
 public final class CardServiceIntegrationTest {
-    private static final String TOKEN = "test-token-123";
+    private static final String TOKEN = "test-token-0123456789abcdef";
     private static final String KEY = "00112233445566778899aabbccddeeff";
     private static final HttpClient HTTP = HttpClient.newHttpClient();
     private static String base;
@@ -68,6 +68,8 @@ public final class CardServiceIntegrationTest {
             check("unblock with right key ok", post("/cards/CT000001/unblock", "adminKey=" + KEY + "&newPin=246802").statusCode() == 200);
             check("delete ok", call("DELETE", "/cards/CT000001", null, TOKEN).statusCode() == 200);
             check("unknown route is 404", post("/nope", "").statusCode() == 404);
+            HttpResponse<String> malformed = post("/cards/CT000001/verify", "pin=%G1");
+            check("malformed encoding is 400", malformed.statusCode() == 400 && !malformed.body().contains("G1"));
         } finally {
             server.stop();
             service.close();

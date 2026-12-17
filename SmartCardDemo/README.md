@@ -31,12 +31,15 @@ Tất cả lệnh dùng `CLA = 00`, `P1 = P2 = 00`. Dữ liệu nhiều byte the
 | `20` | Get profile | — | mã SV 8 byte, role 1 byte, số giao dịch 2 byte |
 | `21` | Get encrypted profile | — | salt 16 + IV 16 + AES ciphertext 160 |
 | `22` | Update profile | 160 byte hồ sơ | mã hóa và lưu; byte 0..7 luôn là mã SV |
-| `30` / `31` | Borrow / Return | mã thiết bị 4 byte | payload 16 byte + chữ ký ECDSA; đã giữ: `6A89`, không giữ: `6A83`, đầy: `6A84` |
+| `30` / `31` | Borrow / Return | mã thiết bị 4 byte | payload 16 byte + chữ ký ECDSA; đã giữ: `6A89`, không giữ: `6A83`, đầy: `6A84`, hết bộ đếm: `6A8A` |
 | `32` | Get holding | — | số lượng + danh sách mã thiết bị |
 | `33` | Get status | — (không cần PIN) | trạng thái 1, số giao dịch 2, phải đổi PIN 1, số lần thử PIN còn lại 1 |
 | `40` | Get public key | — (không cần PIN) | public key P-256 uncompressed, 65 byte |
 | `50` | Get challenge | — | 16 byte ngẫu nhiên, dùng một lần |
-| `51` | Admin unblock | `AES-128-ECB(khóa admin, challenge)` 16 + PIN mặc định mới 6 | sai: `6982`; sai 5 lần liên tiếp: `6983` (khóa vĩnh viễn lệnh unblock) |
+| `51` | Admin unblock | `AES-128-ECB(khóa admin, challenge XOR (PIN mới ‖ 0…))` 16 + PIN mặc định mới 6 | sai: `6300`. Cryptogram gắn với PIN mới nên không đánh tráo PIN được |
+
+Khi được SELECT, applet trả 2 byte `4C 43` ("LC") để phía máy chủ phân biệt với card manager.
+Đổi PIN, unblock và mượn/trả (kể cả bước ký) đều chạy trong một transaction của Java Card: mất nguồn giữa chừng thì thẻ giữ nguyên trạng thái cũ.
 
 Khi thẻ đang ở trạng thái phải đổi PIN, các lệnh `20`–`32` trả `6985`. PIN sai 3 lần sẽ khóa thẻ (`OwnerPIN`), chỉ mở được bằng lệnh `51`. Unblock đặt lại hồ sơ về rỗng, vì khóa hồ sơ được dẫn xuất từ PIN cũ.
 
@@ -46,7 +49,7 @@ Payload ký có định dạng cố định:
 mã SV(8) + action(1) + equipmentId(4) + quantity(1) + counter(2)
 ```
 
-Chữ ký trả về ở dạng DER trên simulator. Hồ sơ (160 byte) gồm: mã SV 8, họ tên 32, ngày sinh 10, địa chỉ 48, mã BHYT 16, ảnh 44, dự phòng 2. Khóa AES hồ sơ = `SHA-256(PIN || salt)[0..15]`.
+Chữ ký trả về ở dạng DER trên simulator. Hồ sơ (160 byte) gồm: mã SV 8, họ tên 32, ngày sinh 10, địa chỉ 48, mã BHYT 16, ảnh 44, dự phòng 2. Khóa AES hồ sơ = `SHA-256(PIN || salt)[0..15]`, chỉ nằm trong bộ nhớ transient. Vì PIN chỉ có 6 số và không kéo giãn khóa, hồ sơ chống được việc đọc lướt, không chống được người dump toàn bộ thẻ.
 
 Build CAP không cần Eclipse: `powershell -File scripts\build-cap.ps1`.
 

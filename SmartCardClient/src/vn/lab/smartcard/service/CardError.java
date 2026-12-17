@@ -40,6 +40,8 @@ public final class CardError extends RuntimeException {
             case 0x6983: return new CardError("PIN_BLOCKED", 423, "Card is blocked");
             case 0x6985: return new CardError("PIN_CHANGE_REQUIRED", 403, "PIN must be changed first");
             case 0x6982: return new CardError("NOT_AUTHORIZED", 401, "Card refused the credentials");
+            case 0x6300: return new CardError("ADMIN_KEY_REJECTED", 403, "Card rejected the admin unblock cryptogram");
+            case 0x6A8A: return new CardError("COUNTER_EXHAUSTED", 409, "Card transaction counter is exhausted");
             case 0x6A80: return new CardError("INVALID_PIN_FORMAT", 400, "PIN must be 6 digits and differ from the current one");
             case 0x6A82: return new CardError("CARD_NOT_FOUND", 404, "Card instance is not installed");
             case 0x6A83: return new CardError("NOT_HOLDING", 409, "Card does not hold this equipment");

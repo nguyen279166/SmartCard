@@ -60,7 +60,8 @@ public final class AppletIntegrationTest {
         expectError("wrong PIN 2", "PIN_INVALID", () -> cards.verify("AT050124", "000000"));
         expectError("wrong PIN 3 blocks", "PIN_BLOCKED", () -> cards.verify("AT050124", "000000"));
         expectError("right PIN after block", "PIN_BLOCKED", () -> cards.verify("AT050124", "246802"));
-        expectError("unblock with other card's key", "NOT_AUTHORIZED", () -> cards.unblock("AT050124", KEY_A, "333333"));
+        expectError("unblock with other card's key", "ADMIN_KEY_REJECTED", () -> cards.unblock("AT050124", KEY_A, "333333"));
+        check("cryptogram for another PIN is rejected", swappedPinRejected(connection));
         cards.unblock("AT050124", KEY_B, "333333");
         check("unblocked card must change PIN again", cards.verify("AT050124", "333333").mustChangePin());
 
@@ -80,6 +81,17 @@ public final class AppletIntegrationTest {
         }
         connection.close();
         TestSupport.finish();
+    }
+
+    /** A relay that keeps the cryptogram but swaps the new PIN must fail. */
+    private static boolean swappedPinRejected(SimulatorConnection connection) {
+        connection.transmit(new javax.smartcardio.CommandAPDU(0x00, 0xA4, 0x04, 0x00,
+                HexFormat.of().parseHex(CardOperations.instanceAid("AT050124")), 256));
+        byte[] challenge = connection.transmit(new javax.smartcardio.CommandAPDU(0x00, 0x50, 0x00, 0x00, 256)).getData();
+        byte[] cryptogram = AdminKeys.cryptogram(KEY_B, challenge, "444444".getBytes());
+        int sw = connection.transmit(new javax.smartcardio.CommandAPDU(0x00, 0x51, 0x00, 0x00,
+                CardOperations.concat(cryptogram, "555555".getBytes()), 256)).getSW();
+        return sw == 0x6300;
     }
 
     private static boolean verifies(String publicKeyHex, CardOperations.Signed signed) throws Exception {

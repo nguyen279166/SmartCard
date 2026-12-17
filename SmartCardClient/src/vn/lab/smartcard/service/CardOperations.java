@@ -21,6 +21,7 @@ public final class CardOperations {
     static final String LOAD_FILE_AID = "aid:010203040502";
     static final String MODULE_AID = "aid:01020304050201";
     private static final int GP_ALREADY_PRESENT = 0x6985;
+    private static final byte[] SELECT_MARKER = {'L', 'C'};
     private static final String INSTANCE_PREFIX = "01020304050202";
     private static final Pattern STUDENT_CODE = Pattern.compile("^(CT|DT|AT)[0-9]{6}$");
     private static final Pattern PIN = Pattern.compile("^[0-9]{6}$");
@@ -67,8 +68,24 @@ public final class CardOperations {
         }
         byte[] params = concat(ascii(studentId), ascii(defaultPin), adminKey);
         requireAll(transport.manage(session -> session.install(LOAD_FILE_AID, MODULE_AID, "aid:" + aid, params)));
-        requireOk(transport.transmit(select(aid)));
-        return new Installed(aid, HexFormat.of().formatHex(ok(command(0x40, null))));
+        try {
+            if (!isOurInstance(transport.transmit(select(aid)))) {
+                throw new CardError("CARD_ERROR", 502, "Installed instance did not answer SELECT");
+            }
+            return new Installed(aid, HexFormat.of().formatHex(ok(command(0x40, null))));
+        } catch (RuntimeException failure) {
+            // Never leave a half-issued card behind: the caller saw an error, so the student has no card.
+            try {
+                transport.manage(session -> session.uninstall("aid:" + aid));
+            } catch (RuntimeException ignored) {
+                // Reported failure stands; a retry will report CARD_EXISTS if the rollback also failed.
+            }
+            throw failure;
+        }
+    }
+
+    void closeTransport() {
+        transport.close();
     }
 
     public void delete(String studentId) {
@@ -97,7 +114,7 @@ public final class CardOperations {
         requirePin(newPin);
         selectInstance(studentId);
         byte[] challenge = ok(command(0x50, null));
-        ok(command(0x51, concat(AdminKeys.cryptogram(adminKey, challenge), ascii(newPin))));
+        ok(command(0x51, concat(AdminKeys.cryptogram(adminKey, challenge, ascii(newPin)), ascii(newPin))));
     }
 
     public Signed borrow(String studentId, String pin, String equipment) {
@@ -153,10 +170,10 @@ public final class CardOperations {
 
     /**
      * The simulator may answer 9000 to a SELECT of an unknown AID and leave the card manager
-     * selected; the card manager returns FCI data, while LabEquipmentApplet returns nothing.
+     * selected, so trust only the applet's own SELECT marker "LC".
      */
     private static boolean isOurInstance(ResponseAPDU selectResponse) {
-        return selectResponse.getSW() == 0x9000 && selectResponse.getData().length == 0;
+        return selectResponse.getSW() == 0x9000 && Arrays.equals(selectResponse.getData(), SELECT_MARKER);
     }
 
     private byte[] ok(CommandAPDU command) {
