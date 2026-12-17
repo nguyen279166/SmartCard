@@ -51,7 +51,8 @@ mã SV(8) + action(1) + equipmentId(4) + quantity(1) + counter(2)
 
 Chữ ký trả về ở dạng DER trên simulator. Hồ sơ (160 byte) gồm: mã SV 8, họ tên 32, ngày sinh 10, địa chỉ 48, mã BHYT 16, ảnh 44, dự phòng 2. Khóa AES hồ sơ = `SHA-256(PIN || salt)[0..15]`, chỉ nằm trong bộ nhớ transient. Vì PIN chỉ có 6 số và không kéo giãn khóa, hồ sơ chống được việc đọc lướt, không chống được người dump toàn bộ thẻ.
 
-Build CAP không cần Eclipse: `powershell -File scripts\build-cap.ps1`.
+Build CAP không cần Eclipse: `powershell -File scripts\build-cap.ps1` trên Windows, hoặc container
+`cap-builder` (`docker/build-cap.sh`) mỗi lần `./project up`; card-service tự nạp CAP lên simulator.
 
 ## Giới hạn hiện tại
 

@@ -1,33 +1,100 @@
 # SmartCard
 
-Demo quản lý mượn và trả thiết bị phòng lab bằng Java Card. Giao diện web gọi backend Express; backend dùng client Java để giao tiếp với applet qua Java Card Simulator.
+Hệ thống mượn/trả thiết bị phòng thí nghiệm bằng thẻ Java Card. Mỗi sinh viên có một thẻ (một
+instance applet) ghi mã sinh viên; mọi lần mượn/trả được thẻ ký số ECDSA và máy chủ kiểm chữ ký
+trước khi ghi sổ.
 
 | Project | Vai trò |
 | --- | --- |
-| [SmartCardDemo](SmartCardDemo/README.md) | Applet Java Card và cấu hình build CAP |
-| [SmartCardClient](SmartCardClient/README.md) | Client Java để cài applet và gửi lệnh APDU |
-| [SmartCardBackend](SmartCardBackend/README.md) | API Express/TypeScript, SQLite và giao diện web |
+| [SmartCardDemo](SmartCardDemo/README.md) | Applet Java Card: PIN, hồ sơ mã hóa, ký giao dịch, mở khóa bằng khóa admin |
+| [SmartCardClient](SmartCardClient/README.md) | `card-service`: dịch vụ Java nói chuyện với simulator, xếp hàng lệnh APDU |
+| [SmartCardBackend](SmartCardBackend/README.md) | API Express/TypeScript, MySQL, đăng nhập hai vai trò |
+| [SmartCardWeb](SmartCardWeb/README.md) | Giao diện React: khu quản trị và khu sinh viên |
 
-## Chạy cục bộ
-
-Cần: Windows, JDK 17+, Node.js 22.13+, Java Card Development Kit Simulator và Tools
-(ví dụ `C:\JavaCard\jcdk-sim-26.0`, `C:\JavaCard\jcdk-tools-26.0`). Script tự dò các thư mục này;
-nếu để chỗ khác thì đặt `JAVA_HOME`, `JC_HOME_SIMULATOR`, `JC_HOME_TOOLS`. Không cần Eclipse.
-
-```powershell
-cd SmartCardBackend
-# 1. Một lần: build CAP, build client Java, npm ci + build, tạo .env (có mật khẩu admin ngẫu nhiên)
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup-local-environment.ps1
-# 2. Mỗi lần chạy: bật simulator 9025 (cài applet nếu khe còn trống), thêm 9026 nếu cần thẻ thứ hai
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start-simulator-slot.ps1 -Port 9025
-# 3. Chạy backend
-npm start
+```text
+Trình duyệt ── http://localhost:3456 ──► web (nginx: SPA + /api)
+                                           │
+                                           ▼
+                                        backend (Express) ──► mysql
+                                           │  X-Service-Token
+                                           ▼
+                                        card-service (Java)
+                                           │  host.docker.internal:9025
+───────────── Docker ──────────────────────┼───────────────────────────
+Windows                                    ▼
+                                        jcsw.exe (Oracle Java Card Simulator)
+                                        thẻ lưu ở data/simulator/card.eeprom
 ```
 
-Mở <http://localhost:3456>. Mật khẩu quản trị nằm ở `CARD_ADMIN_PASSWORD` trong `SmartCardBackend/.env`;
-PIN thẻ demo là `1234`. Không commit file `.env` hoặc dữ liệu SQLite/EEPROM.
+Simulator của Oracle chỉ có bản Windows nên chạy trên máy host; mọi thứ còn lại chạy trong Docker.
 
-Vẫn có thể build và chạy bằng Eclipse như trước; client và backend tìm file CAP theo đường dẫn
-tương đối trong repo (ghi đè bằng `LABCARD_CAP_PATH` nếu cần).
+## Chạy
 
-Đây là demo dành cho môi trường cục bộ, không phải cấu hình production.
+Cần: Windows, Docker Desktop, bộ Java Card Development Kit **Simulator** và **Tools** của Oracle
+(ví dụ `C:\JavaCard\jcdk-sim-26.0`, `C:\JavaCard\jcdk-tools-26.0`; script tự dò các thư mục
+`C:\JavaCard\jcdk-sim-*` / `jcdk-tools-*`). Không cần cài JDK, Node hay MySQL trên máy.
+
+```bash
+./project up        # Git Bash; trong PowerShell: .\project.ps1 up
+```
+
+Lần đầu, `up` tạo file `.env` với mật khẩu, khóa ngẫu nhiên và đường dẫn SDK của máy, bật
+simulator, build và chạy các container, chờ tới khi API và card-service sẵn sàng, rồi in **mật
+khẩu admin đầu tiên (chỉ in một lần)**. Mở <http://localhost:3456>.
+
+| Lệnh | Việc làm |
+| --- | --- |
+| `./project up` | Bật simulator + container, chờ sẵn sàng |
+| `./project down` | Tắt container và simulator; dữ liệu được giữ |
+| `./project status` | Trạng thái container, simulator, API |
+| `./project logs [service]` | Xem log (`mysql`, `cap-builder`, `card-service`, `backend`, `web`) |
+| `./project reset` | Xóa database và toàn bộ thẻ trên simulator (hỏi xác nhận; `--yes` để bỏ qua) |
+
+Bộ SDK Oracle không được đưa vào image (giấy phép không cho phân phối lại): nó chỉ được mount
+chỉ-đọc vào container lúc build CAP và lúc chạy card-service.
+
+### Tường lửa (nên làm một lần)
+
+`jcsw.exe` không có tùy chọn chỉ nghe trên `127.0.0.1`, nên máy khác trong cùng mạng có thể gửi
+lệnh thẳng tới thẻ (ví dụ thử sai PIN cho tới khi thẻ khóa), bỏ qua mọi kiểm tra của web. Docker
+Desktop đi vào simulator qua `127.0.0.1`, nên chặn hết kết nối mạng tới `jcsw.exe` không ảnh hưởng
+tới hệ thống. Chạy trong PowerShell **với quyền Administrator** (sửa đường dẫn nếu SDK để chỗ khác):
+
+```powershell
+New-NetFirewallRule -DisplayName "Java Card Simulator - chan ket noi mang" -Direction Inbound `
+  -Program "C:\JavaCard\jcdk-sim-26.0\runtime\bin\jcsw.exe" -Action Block
+```
+
+Rồi `./project down` và `./project up` để kiểm tra card-service vẫn kết nối được.
+
+`./project down` tắt mọi `jcsw` đang nghe ở cổng `SIMULATOR_PORT`, kể cả simulator bạn tự bật để
+phát triển. Sau khi khởi động lại Windows, Docker Desktop có thể tự bật lại các container nhưng
+simulator thì không: chạy `./project up`.
+
+## Luồng sử dụng
+
+1. **Quản trị viên** đăng nhập bằng `admin` + mật khẩu in ra lúc `up`, bị buộc đổi mật khẩu ngay.
+2. Thêm sinh viên với mã đúng dạng `CT`/`DT`/`AT` + 6 chữ số (ví dụ `CT050123`; kiểm ở cả API và
+   ràng buộc `CHECK` của MySQL), bấm **Cấp thẻ**: applet được cài lên simulator kèm mã SV, một
+   **PIN mặc định 6 số** (hiện một lần duy nhất, máy chủ không lưu) và khóa admin riêng của thẻ.
+   Vào trang **Thẻ** bấm **Kích hoạt**.
+3. **Sinh viên** đăng nhập bằng mã SV + PIN mặc định, bị buộc đổi PIN (thẻ cũng tự chặn mọi
+   thao tác tới khi đổi). Sau đó mượn/trả thiết bị, xem và sửa hồ sơ mã hóa trên thẻ, xem lịch sử.
+4. Nhập sai PIN **2 lần liên tiếp** thì mã SV bị dừng đăng nhập (thẻ khóa ở lần sai thứ 3, nên
+   backend dừng trước để không ai cố tình khóa thẻ người khác). Quản trị viên bấm **Mở khóa** ở
+   trang Thẻ: thẻ nhận PIN mặc định mới qua challenge–response AES bằng khóa admin của thẻ.
+
+Quản trị viên còn quản lý thiết bị (thêm, đổi tên, số lượng, ngừng cho mượn), vô hiệu hóa/gỡ thẻ và
+xem giao dịch kèm kết quả kiểm chữ ký.
+
+## Phát triển và kiểm thử
+
+| Phần | Lệnh |
+| --- | --- |
+| Applet → CAP | `powershell -File SmartCardDemo\scripts\build-cap.ps1` |
+| card-service | `powershell -File SmartCardClient\scripts\run-tests.ps1` (tự bật simulator tạm trên cổng 9031) |
+| Backend | `cd SmartCardBackend; npm test` (cần MySQL thử, xem README của backend) |
+| Web | `cd SmartCardWeb; npm test; npm run dev` (Vite proxy `/api` tới `localhost:3456`) |
+
+Không commit `.env`, `data/` hay file EEPROM. Đây là hệ thống chạy trên một máy (chỉ mở
+`127.0.0.1:3456`), không phải cấu hình production: chưa có HTTPS và secure messaging với thẻ.
