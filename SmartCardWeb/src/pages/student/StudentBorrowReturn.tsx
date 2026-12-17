@@ -13,7 +13,7 @@ export function StudentBorrowReturn() {
   async function act(device: Device, kind: "borrow" | "return") {
     const tx = await action.run(() => post<Transaction & { signatureValid: boolean }>(`/student/${kind}`, { deviceId: device.id, quantity: 1 }));
     if (tx) {
-      action.setMessage({ kind: "ok", text: `${kind === "borrow" ? "Đã mượn" : "Đã trả"} ${device.name}. Thẻ đã ký giao dịch số ${tx.counter}${tx.signatureValid ? ", chữ ký hợp lệ" : ""}.` });
+      action.notify({ kind: "ok", text: `${kind === "borrow" ? "Đã mượn" : "Đã trả"} ${device.name}. Thẻ đã ký giao dịch số ${tx.counter}${tx.signatureValid ? ", chữ ký hợp lệ" : ""}.` });
     }
     await Promise.all([devices.reload(), me.reload()]);
   }

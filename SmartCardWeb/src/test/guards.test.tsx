@@ -1,3 +1,4 @@
+import { UiProvider } from "../components/ui/ui-provider";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
@@ -21,7 +22,7 @@ function serve(me: Me | null) {
 }
 
 function open(path: string) {
-  render(<MemoryRouter initialEntries={[path]}><AuthProvider><App /></AuthProvider></MemoryRouter>);
+  render(<MemoryRouter initialEntries={[path]}><UiProvider><AuthProvider><App /></AuthProvider></UiProvider></MemoryRouter>);
 }
 
 const admin: Me = { role: "ADMIN", username: "admin", mustChangePassword: false };

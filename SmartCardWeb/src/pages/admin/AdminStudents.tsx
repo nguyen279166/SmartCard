@@ -3,6 +3,7 @@ import { get, patch, post, query } from "../../api/client";
 import { Card, MailNotice, Page, Student } from "../../api/types";
 import { Feedback, PageHeading, Pager, StatusPill } from "../../components/Feedback";
 import { OneTimeSecretDialog } from "../../components/OneTimeSecretDialog";
+import { useUi } from "../../components/ui/ui-provider";
 import { useAction, useLoad } from "../../components/useLoad";
 import { studentCodeError } from "../../validation";
 
@@ -12,6 +13,7 @@ export function AdminStudents() {
   const students = useLoad(() => get<Page<Student>>(`/admin/students${query({ search, page })}`), `${search}|${page}`);
   const cards = useLoad(() => get<Card[]>("/admin/cards"));
   const action = useAction();
+  const ui = useUi();
   const [issued, setIssued] = useState<{ code: string; pin: string; mail: MailNotice } | null>(null);
   const liveCard = (code: string) => cards.data?.find((card) => card.studentCode === code && card.status !== "REMOVED");
 
@@ -23,9 +25,14 @@ export function AdminStudents() {
   }
 
   async function rename(student: Student) {
-    const fullName = window.prompt(`Họ tên mới cho ${student.code}`, student.fullName);
+    const fullName = await ui.prompt({
+      title: `Đổi họ tên ${student.code}`,
+      label: "Họ tên",
+      defaultValue: student.fullName,
+      validate: (value) => (value.trim() ? (value.trim().length > 100 ? "Họ tên tối đa 100 ký tự." : null) : "Họ tên không được để trống."),
+    });
     if (fullName === null) return;
-    await action.run(() => patch(`/admin/students/${student.code}`, { fullName }), "Đã cập nhật họ tên.");
+    await action.run(() => patch(`/admin/students/${student.code}`, { fullName: fullName.trim() }), "Đã cập nhật họ tên.");
     await students.reload();
   }
 

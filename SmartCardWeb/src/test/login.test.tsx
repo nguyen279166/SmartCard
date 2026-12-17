@@ -1,3 +1,4 @@
+import { UiProvider } from "../components/ui/ui-provider";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -26,7 +27,7 @@ function serve(loginReply: (path: string, body: Record<string, string>) => Respo
 }
 
 async function signIn(identifier: string, secret: string) {
-  render(<MemoryRouter initialEntries={["/login"]}><AuthProvider><App /></AuthProvider></MemoryRouter>);
+  render(<MemoryRouter initialEntries={["/login"]}><UiProvider><AuthProvider><App /></AuthProvider></UiProvider></MemoryRouter>);
   await userEvent.type(await screen.findByLabelText("Mã sinh viên hoặc tên đăng nhập"), identifier);
   await userEvent.type(screen.getByLabelText("PIN hoặc mật khẩu"), secret);
   await userEvent.click(screen.getByRole("button", { name: "Đăng nhập" }));
@@ -35,7 +36,7 @@ async function signIn(identifier: string, secret: string) {
 describe("single login form", () => {
   it("has no role switch", async () => {
     serve(() => Response.json({}));
-    render(<MemoryRouter initialEntries={["/login"]}><AuthProvider><App /></AuthProvider></MemoryRouter>);
+    render(<MemoryRouter initialEntries={["/login"]}><UiProvider><AuthProvider><App /></AuthProvider></UiProvider></MemoryRouter>);
     await screen.findByLabelText("Mã sinh viên hoặc tên đăng nhập");
     expect(screen.queryByRole("tab")).not.toBeInTheDocument();
   });

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../api/client";
+import { useOptionalUi } from "./ui/ui-provider";
 
 /** Loads data on mount and when `key` changes; `reload` refetches after a change. */
 export function useLoad<T>(load: () => Promise<T>, key: string = "") {
@@ -27,25 +28,40 @@ export function useLoad<T>(load: () => Promise<T>, key: string = "") {
   return { data, error, loading, reload };
 }
 
-/** Runs an action and keeps its message; the error text comes from the API. */
-export function useAction() {
+type Message = { kind: "ok" | "error"; text: string };
+
+/**
+ * Runs an action and reports how it went; the error text comes from the API. By default the
+ * result is a toast. `inline` keeps it as `message` instead, for forms whose error belongs next to
+ * the fields (login, PIN changes). Without a <UiProvider> it falls back to `message` too.
+ */
+export function useAction({ inline = false }: { inline?: boolean } = {}) {
+  const ui = useOptionalUi();
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const [message, setMessage] = useState<Message | null>(null);
+
+  function notify(next: Message) {
+    if (ui && !inline) {
+      if (next.kind === "ok") ui.toast.success(next.text); else ui.toast.error(next.text);
+    } else {
+      setMessage(next);
+    }
+  }
 
   async function run<T>(action: () => Promise<T>, success?: string): Promise<T | undefined> {
     setBusy(true);
     setMessage(null);
     try {
       const result = await action();
-      if (success) setMessage({ kind: "ok", text: success });
+      if (success) notify({ kind: "ok", text: success });
       return result;
     } catch (failure) {
-      setMessage({ kind: "error", text: failure instanceof ApiError ? failure.message : "Thao tác thất bại." });
+      notify({ kind: "error", text: failure instanceof ApiError ? failure.message : "Thao tác thất bại." });
       return undefined;
     } finally {
       setBusy(false);
     }
   }
 
-  return { busy, message, setMessage, run };
+  return { busy, message, notify, run };
 }

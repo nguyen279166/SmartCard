@@ -3,6 +3,7 @@ import { del, get, patch, post } from "../../api/client";
 import { Card, CardMail, MailNotice } from "../../api/types";
 import { Feedback, PageHeading, StatusPill } from "../../components/Feedback";
 import { OneTimeSecretDialog } from "../../components/OneTimeSecretDialog";
+import { useUi } from "../../components/ui/ui-provider";
 import { useAction, useLoad } from "../../components/useLoad";
 import { formatDateTime } from "../../validation";
 
@@ -23,6 +24,7 @@ const STATUS_LABEL: Record<Card["status"], string> = { ACTIVE: "Đang hoạt đ�
 export function AdminCards() {
   const cards = useLoad(() => get<Card[]>("/admin/cards"));
   const action = useAction();
+  const ui = useUi();
   const [showRemoved, setShowRemoved] = useState(false);
   const [newPin, setNewPin] = useState<{ code: string; pin: string; mail: MailNotice } | null>(null);
 
@@ -31,8 +33,34 @@ export function AdminCards() {
     await cards.reload();
   }
 
+  async function disable(card: Card) {
+    const ok = await ui.confirm({
+      title: `Vô hiệu hóa thẻ ${card.studentCode}?`,
+      description: "Sinh viên sẽ không đăng nhập, mượn hay trả thiết bị bằng thẻ này cho tới khi bạn bật lại.",
+      confirmLabel: "Vô hiệu hóa",
+      tone: "warning",
+    });
+    if (ok) await change(card, () => patch(`/admin/cards/${card.id}`, { status: "DISABLED" }), "Đã vô hiệu hóa thẻ.");
+  }
+
+  async function remove(card: Card) {
+    const ok = await ui.confirm({
+      title: `Gỡ thẻ của ${card.studentCode}?`,
+      description: "Applet trên thẻ sẽ bị xóa và không khôi phục được. Muốn sinh viên dùng tiếp thì phải cấp thẻ mới.",
+      confirmLabel: "Gỡ thẻ",
+      tone: "danger",
+    });
+    if (ok) await change(card, () => del(`/admin/cards/${card.id}`), "Đã gỡ thẻ.");
+  }
+
   async function unblock(card: Card) {
-    if (!window.confirm(`Mở khóa thẻ ${card.studentCode}? Thẻ sẽ nhận một PIN mặc định mới và sinh viên phải đổi lại.`)) return;
+    const ok = await ui.confirm({
+      title: `Mở khóa thẻ ${card.studentCode}?`,
+      description: "Thẻ sẽ nhận một PIN mặc định mới, PIN cũ không dùng được nữa. Sinh viên phải đổi PIN ở lần đăng nhập tới.",
+      confirmLabel: "Mở khóa thẻ",
+      tone: "warning",
+    });
+    if (!ok) return;
     const result = await action.run(() => post<{ defaultPin: string; mail: MailNotice }>(`/admin/cards/${card.id}/unblock`), `Đã mở khóa thẻ ${card.studentCode}.`);
     if (result) setNewPin({ code: card.studentCode, pin: result.defaultPin, mail: result.mail });
     await cards.reload();
@@ -66,13 +94,10 @@ export function AdminCards() {
                   {card.status === "DISABLED" && <button className="button primary" disabled={action.busy}
                     onClick={() => void change(card, () => patch(`/admin/cards/${card.id}`, { status: "ACTIVE" }), "Đã bật lại thẻ.")}>Bật lại</button>}
                   {card.status === "ACTIVE" && <button className="button" disabled={action.busy}
-                    onClick={() => void change(card, () => patch(`/admin/cards/${card.id}`, { status: "DISABLED" }), "Đã vô hiệu hóa thẻ.")}>Vô hiệu hóa</button>}
+                    onClick={() => void disable(card)}>Vô hiệu hóa</button>}
                   {card.status !== "REMOVED" && <button className="button" disabled={action.busy} onClick={() => void unblock(card)}>Mở khóa</button>}
-                  {card.status !== "REMOVED" && <button className="button danger" disabled={action.busy} onClick={() => {
-                    if (window.confirm(`Gỡ thẻ của ${card.studentCode}? Applet trên thẻ sẽ bị xóa.`)) {
-                      void change(card, () => del(`/admin/cards/${card.id}`), "Đã gỡ thẻ.");
-                    }
-                  }}>Gỡ thẻ</button>}
+                  {card.status !== "REMOVED" && <button className="button danger" disabled={action.busy}
+                    onClick={() => void remove(card)}>Gỡ thẻ</button>}
                 </td>
               </tr>
             ))}

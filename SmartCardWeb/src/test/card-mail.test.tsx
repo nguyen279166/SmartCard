@@ -1,3 +1,4 @@
+import { UiProvider } from "../components/ui/ui-provider";
 import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OneTimeSecretDialog } from "../components/OneTimeSecretDialog";
@@ -32,7 +33,7 @@ describe("cards page mail column", () => {
       card("CARD-3", "CT050125", { status: "FAILED", email: "ct050125@actvn.edu.vn", error: "550 Mailbox not found", updatedAt: "2026-12-17T04:00:00Z" }),
       card("CARD-4", "CT050126", null),
     ]));
-    render(<AdminCards />);
+    render(<UiProvider><AdminCards /></UiProvider>);
     expect(await screen.findByText("Đã gửi")).toBeInTheDocument();
     expect(screen.getByText("Đang gửi")).toBeInTheDocument();
     expect(screen.getByText("Chưa gửi được")).toBeInTheDocument();

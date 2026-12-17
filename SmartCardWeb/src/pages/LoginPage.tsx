@@ -16,7 +16,7 @@ export function LoginPage() {
   const [identifier, setIdentifier] = useState("");
   const [secret, setSecret] = useState("");
   const [problem, setProblem] = useState<{ field: "identifier" | "secret"; text: string } | null>(null);
-  const { busy, message, run } = useAction();
+  const { busy, message, run } = useAction({ inline: true });
   if (me) return <Navigate to={HOME[me.role]} replace />;
 
   const studentCode = studentCodeOf(identifier);

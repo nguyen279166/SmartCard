@@ -14,7 +14,7 @@ export function AdminChangePassword() {
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
-  const { busy, message, run } = useAction();
+  const { busy, message, run } = useAction({ inline: true });
   const forced = me?.role === "ADMIN" && me.mustChangePassword;
 
   async function submit(event: FormEvent) {
@@ -54,7 +54,7 @@ export function StudentChangePin() {
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
-  const { busy, message, run } = useAction();
+  const { busy, message, run } = useAction({ inline: true });
   const forced = me?.role === "STUDENT" && me.mustChangePin;
   const digits = (value: string) => value.replace(/\D/g, "").slice(0, 6);
 

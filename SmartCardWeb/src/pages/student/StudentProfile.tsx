@@ -15,7 +15,7 @@ export function StudentProfile() {
   const me = useStudentMe();
   const [form, setForm] = useState<CardProfile>(EMPTY);
   const [editing, setEditing] = useState(false);
-  const { busy, message, run } = useAction();
+  const { busy, message, run } = useAction({ inline: true });
 
   useEffect(() => {
     if (me.data) setForm(me.data.profile);

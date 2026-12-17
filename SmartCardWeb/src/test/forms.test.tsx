@@ -1,3 +1,4 @@
+import { UiProvider } from "../components/ui/ui-provider";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
@@ -43,7 +44,7 @@ describe("add student form", () => {
       String(input).includes("/admin/students?") || String(input).endsWith("/admin/students")
         ? Response.json({ items: [], total: 0, page: 1, pageSize: 25 })
         : Response.json([]));
-    render(<AdminStudents />);
+    render(<UiProvider><AdminStudents /></UiProvider>);
     const form = screen.getByRole("form", { name: "Thêm sinh viên" });
     await userEvent.type(screen.getAllByLabelText("Mã sinh viên")[0], "xt12");
     await userEvent.type(screen.getByLabelText("Họ tên"), "Nguyễn An");

@@ -2,27 +2,58 @@ import { FormEvent, useState } from "react";
 import { get, patch, post } from "../../api/client";
 import { Device } from "../../api/types";
 import { Feedback, PageHeading, StatusPill } from "../../components/Feedback";
+import { useUi } from "../../components/ui/ui-provider";
 import { useAction, useLoad } from "../../components/useLoad";
 import { DEVICE_CODE } from "../../validation";
 
 export function AdminDevices() {
   const devices = useLoad(() => get<Device[]>("/admin/devices"));
   const action = useAction();
+  const ui = useUi();
 
   async function update(device: Device, changes: Partial<Pick<Device, "name" | "total" | "archived">>, success: string) {
     await action.run(() => patch(`/admin/devices/${device.id}`, changes), success);
     await devices.reload();
   }
 
-  function editTotal(device: Device) {
-    const value = window.prompt(`Tổng số "${device.name}" (đang cho mượn ${device.total - device.available})`, String(device.total));
-    if (value === null) return;
-    void update(device, { total: Number(value) }, "Đã cập nhật số lượng.");
+  async function editTotal(device: Device) {
+    const lent = device.total - device.available;
+    const value = await ui.prompt({
+      title: `Sửa số lượng ${device.name}`,
+      description: `Đang cho mượn ${lent}. Tổng số không được nhỏ hơn số đang cho mượn.`,
+      label: "Tổng số",
+      defaultValue: String(device.total),
+      inputMode: "numeric",
+      validate: (raw) => {
+        const total = Number(raw.trim());
+        if (!/^\d+$/.test(raw.trim()) || total > 10000) return "Nhập một số nguyên từ 0 đến 10000.";
+        return total < lent ? `Đang cho mượn ${lent}, tổng số phải ít nhất ${lent}.` : null;
+      },
+    });
+    if (value !== null) await update(device, { total: Number(value.trim()) }, "Đã cập nhật số lượng.");
   }
 
-  function rename(device: Device) {
-    const name = window.prompt("Tên thiết bị", device.name);
-    if (name !== null) void update(device, { name }, "Đã đổi tên.");
+  async function rename(device: Device) {
+    const name = await ui.prompt({
+      title: "Đổi tên thiết bị",
+      label: "Tên thiết bị",
+      defaultValue: device.name,
+      validate: (value) => (value.trim() ? (value.trim().length > 100 ? "Tên tối đa 100 ký tự." : null) : "Tên không được để trống."),
+    });
+    if (name !== null) await update(device, { name: name.trim() }, "Đã đổi tên.");
+  }
+
+  async function toggleArchived(device: Device) {
+    if (!device.archived) {
+      const ok = await ui.confirm({
+        title: `Ngừng cho mượn ${device.name}?`,
+        description: "Sinh viên không mượn thêm được thiết bị này. Ai đang giữ vẫn trả lại bình thường.",
+        confirmLabel: "Ngừng cho mượn",
+        tone: "warning",
+      });
+      if (!ok) return;
+    }
+    await update(device, { archived: !device.archived }, device.archived ? "Đã mở lại cho mượn." : "Đã ngừng cho mượn (vẫn nhận trả).");
   }
 
   return (
@@ -42,10 +73,9 @@ export function AdminDevices() {
                 <td>{device.available} / {device.total}</td>
                 <td><StatusPill ok={!device.archived}>{device.archived ? "Ngừng cho mượn" : "Đang cho mượn"}</StatusPill></td>
                 <td className="button-row">
-                  <button className="button" onClick={() => rename(device)}>Đổi tên</button>
-                  <button className="button" onClick={() => editTotal(device)}>Sửa số lượng</button>
-                  <button className="button" onClick={() => void update(device, { archived: !device.archived },
-                    device.archived ? "Đã mở lại cho mượn." : "Đã ngừng cho mượn (vẫn nhận trả).")}>
+                  <button className="button" onClick={() => void rename(device)}>Đổi tên</button>
+                  <button className="button" onClick={() => void editTotal(device)}>Sửa số lượng</button>
+                  <button className="button" onClick={() => void toggleArchived(device)}>
                     {device.archived ? "Mở lại" : "Ngừng cho mượn"}
                   </button>
                 </td>
