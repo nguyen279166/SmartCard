@@ -1,3 +1,5 @@
+import { STUDENT_CODE } from "./repositories/students-repository";
+
 /** Runtime settings read once from the environment; secrets never get default values. */
 export interface AppConfig {
   /** Master secret for per-card admin keys: HMAC-SHA256(master, studentCode)[0..15]. */
@@ -45,12 +47,18 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
   if (adminPassword.length < 12) throw new Error("ADMIN_PASSWORD must be at least 12 characters");
   const cardServiceToken = required(env, "CARD_SERVICE_TOKEN");
   if (cardServiceToken.length < 24) throw new Error("CARD_SERVICE_TOKEN must be at least 24 characters");
+  const adminUsername = (env.ADMIN_USERNAME ?? "admin").trim();
+  // Same shape the admins table accepts; and the single login form treats anything shaped like a
+  // student code as a student login, so such a name could never sign in as admin.
+  if (!/^[A-Za-z0-9_.-]{3,64}$/.test(adminUsername) || STUDENT_CODE.test(adminUsername.toUpperCase())) {
+    throw new Error("ADMIN_USERNAME must be 3-64 of A-Z a-z 0-9 _ . - and must not look like a student code (CT/DT/AT + 6 digits)");
+  }
   const port = Number(env.PORT ?? 3456);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("PORT must be a TCP port");
   return {
     port,
     databaseUrl: required(env, "DATABASE_URL"),
-    adminUsername: env.ADMIN_USERNAME ?? "admin",
+    adminUsername,
     adminPassword,
     cardServiceUrl: required(env, "CARD_SERVICE_URL").replace(/\/+$/, ""),
     cardServiceToken,

@@ -13,6 +13,10 @@ import { AdminsRepository } from "./repositories/admins-repository";
 
 /** First start: creates the admin from ADMIN_USERNAME/ADMIN_PASSWORD, who must change it at first login. */
 async function seedAdmin(admins: AdminsRepository, username: string, password: string): Promise<void> {
+  for (const name of await admins.studentShapedUsernames()) {
+    console.warn(`Admin "${name}" looks like a student code, so the login form treats it as a student and it cannot sign in. `
+      + `Rename it, e.g. UPDATE admins SET username = 'admin2' WHERE username = '${name}';`);
+  }
   if ((await admins.count()) > 0) return;
   await admins.create(username, await hashPassword(password));
   console.log(`Created admin "${username}" from ADMIN_PASSWORD; it must be changed at first login.`);

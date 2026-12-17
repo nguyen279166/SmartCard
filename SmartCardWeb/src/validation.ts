@@ -8,6 +8,17 @@ export function studentCodeError(code: string): string | null {
   return STUDENT_CODE.test(code) ? null : "Mã sinh viên gồm CT, DT hoặc AT và 6 chữ số, ví dụ CT050123.";
 }
 
+/** A student code (CT/DT/AT + 6 digits, any case) signs in with the card; anything else is an admin name. */
+export function studentCodeOf(identifier: string): string | null {
+  const code = identifier.trim().toUpperCase();
+  return STUDENT_CODE.test(code) ? code : null;
+}
+
+/** CT/DT/AT followed by a digit or space but not a valid code: almost surely a mistyped student code. */
+export function looksLikeMistypedCode(identifier: string): boolean {
+  return /^(CT|DT|AT)[\s0-9]/i.test(identifier.trim()) && !studentCodeOf(identifier);
+}
+
 export function pinError(pin: string): string | null {
   return PIN.test(pin) ? null : "PIN gồm đúng 6 chữ số.";
 }

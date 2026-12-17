@@ -77,4 +77,9 @@ test("config refuses weak or missing secrets", () => {
   assert.throws(() => loadConfig({ ...base, CARD_SERVICE_TOKEN: "short" }), /CARD_SERVICE_TOKEN/);
   assert.throws(() => loadConfig({ ...base, CARD_MASTER_KEY: "abcd" }), /CARD_MASTER_KEY/);
   assert.throws(() => loadConfig({ ...base, CARD_MASTER_KEY: undefined }), /CARD_MASTER_KEY/);
+  // The login form sends anything shaped like a student code to the student login.
+  assert.throws(() => loadConfig({ ...base, ADMIN_USERNAME: "CT050123" }), /ADMIN_USERNAME/);
+  assert.throws(() => loadConfig({ ...base, ADMIN_USERNAME: " at000001 " }), /ADMIN_USERNAME/);
+  assert.throws(() => loadConfig({ ...base, ADMIN_USERNAME: "ad min" }), /ADMIN_USERNAME/);
+  assert.equal(loadConfig({ ...base, ADMIN_USERNAME: "lab-admin" }).adminUsername, "lab-admin");
 });

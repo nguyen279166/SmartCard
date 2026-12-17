@@ -5,7 +5,7 @@ Giao diện React 19 + Vite + React Router. Trong Docker được build rồi ph
 
 | Khu | Màn hình |
 | --- | --- |
-| Đăng nhập | Hai tab: Sinh viên (mã SV + PIN) và Quản trị viên (tên đăng nhập + mật khẩu) |
+| Đăng nhập | Một form chung: nhập mã SV (CT/DT/AT + 6 số) thì đăng nhập bằng PIN thẻ, nhập tên khác thì đăng nhập quản trị bằng mật khẩu |
 | `/admin` | Tổng quan (mã SV đang bị dừng, đối chiếu tồn kho, trạng thái simulator), Sinh viên, Thẻ, Thiết bị, Giao dịch |
 | `/student` | Thẻ của tôi, Mượn / trả, Hồ sơ trên thẻ, Lịch sử |
 

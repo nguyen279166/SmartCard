@@ -16,6 +16,13 @@ export class AdminsRepository {
     return Number(row.total);
   }
 
+  /** Admin names the login form would send to the student login (only possible for rows made before that rule). */
+  async studentShapedUsernames(): Promise<string[]> {
+    const [rows] = await this.db.query<RowDataPacket[]>(
+      "SELECT username FROM admins WHERE REGEXP_LIKE(username, '^(CT|DT|AT)[0-9]{6}$', 'i') ORDER BY username");
+    return rows.map((row) => String(row.username));
+  }
+
   /** New admins must change the seeded password at first login. */
   async create(username: string, passwordHash: string): Promise<void> {
     await this.db.query("INSERT INTO admins (username, password_hash, must_change_password) VALUES (?, ?, 1)",

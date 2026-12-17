@@ -147,7 +147,6 @@ dialog::backdrop { background: #10192ba6; }
 .login-page { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
 .login-panel { width: min(100%, 460px); }
 .login-panel form label, .login-panel form .button { margin-top: 12px; }
-.tabs { display: flex; gap: 8px; margin: 18px 0 6px; }
 .narrow { max-width: 520px; }
 .narrow label + label, .narrow .button-row, .narrow > .button { margin-top: 12px; }
 .add-form { margin-bottom: 16px; }

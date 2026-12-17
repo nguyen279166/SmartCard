@@ -77,6 +77,9 @@ test("admins: create, find, change password clears the forced change", async () 
   await admins.setPassword(admin!.id, "hash-2");
   assert.deepEqual([(await admins.get(admin!.id))?.passwordHash, (await admins.get(admin!.id))?.mustChangePassword], ["hash-2", false]);
   assert.equal(await admins.count(), 1);
+  // Created before the single login form: such a name would be routed to the student login.
+  await admins.create("at000001", "hash-3");
+  assert.deepEqual(await admins.studentShapedUsernames(), ["at000001"]);
 });
 
 test("transactions: list filters by student and pages", async () => {
