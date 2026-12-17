@@ -15,7 +15,8 @@ khi đổi xong. PIN mặc định do admin cấp chỉ hiện một lần trong
 
 Giao diện: font Plus Jakarta Sans (có tiếng Việt) và JetBrains Mono cho mã SV/mã thẻ, đóng gói
 cùng app (không tải từ Google Fonts nên chạy được offline và hợp với CSP `self`); icon Lucide.
-Màu, font, bo góc, bóng đổ nằm trong `src/styles/tokens.css`; các file CSS khác chỉ dùng các biến này.
+Màu (xanh dương, kiểu tonal: nút và mục đang chọn có nền nhạt, chữ màu chủ đạo), font, bo góc, bóng đổ
+nằm trong `src/styles/tokens.css`; các file CSS khác chỉ dùng các biến này.
 
 ```bash
 npm ci

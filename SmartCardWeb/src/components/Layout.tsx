@@ -1,5 +1,5 @@
 import {
-  ArrowLeftRight, CreditCard, History, KeyRound, LayoutDashboard, LogOut, LucideIcon, Microscope,
+  ArrowLeftRight, CreditCard, History, KeyRound, LayoutDashboard, LogOut, LucideIcon, Microscope, Nfc,
   ReceiptText, ShieldCheck, UserRound, Users,
 } from "lucide-react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
@@ -30,7 +30,7 @@ const LINKS: Record<"ADMIN" | "STUDENT", readonly Link[]> = {
 export function Brand({ subtitle }: { subtitle: string }) {
   return (
     <span className="brand">
-      <span className="brand-mark" aria-hidden="true"><CreditCard /></span>
+      <span className="brand-mark" aria-hidden="true"><Nfc /></span>
       <span>Lab Card<small>{subtitle}</small></span>
     </span>
   );

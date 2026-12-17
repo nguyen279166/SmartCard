@@ -17,7 +17,7 @@ export function PageHeading({ eyebrow, title, children }: { eyebrow: string; tit
         <p className="eyebrow">{eyebrow}</p>
         <h1>{title}</h1>
       </div>
-      {children}
+      {children && <div className="page-actions">{children}</div>}
     </div>
   );
 }

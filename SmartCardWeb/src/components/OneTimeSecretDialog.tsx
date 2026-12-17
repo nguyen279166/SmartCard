@@ -36,7 +36,7 @@ export function OneTimeSecretDialog({ title, secret, note, onClose }: {
           await navigator.clipboard?.writeText(secret).catch(() => undefined);
           setCopied(true);
         }}>{copied ? "Đã sao chép" : "Sao chép"}</button>
-        <button className="button primary" onClick={onClose}>Tôi đã ghi lại, đóng</button>
+        <button className="button solid" onClick={onClose}>Tôi đã ghi lại, đóng</button>
       </div>
     </dialog>
   );

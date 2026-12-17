@@ -1,45 +1,44 @@
 /*
- * Design tokens. From the design-ui dataset: style "Data-Dense Dashboard", palette "Micro SaaS"
- * (indigo + emerald), type pairing "Friendly SaaS" (Plus Jakarta Sans, Vietnamese subset).
- * Primary is darkened from #6366F1 to #4F46E5 so white button text reaches 4.5:1.
+ * Design tokens. From the design-ui dataset: style "Data-Dense Dashboard" (blue #2563EB, slate
+ * neutrals, background #F8FAFC, text #1E293B), type pairing "Friendly SaaS" (Plus Jakarta Sans).
+ * Tonal pattern: actions and the current page use a light tint of the brand colour as background
+ * and the brand colour as text; solid brand fill is kept for the one main action of a screen.
  */
 :root {
   --font-sans: "Plus Jakarta Sans Variable", "Segoe UI", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
 
-  --bg: #f5f3ff;
+  --bg: #f8fafc;
   --surface: #ffffff;
-  --surface-muted: #f8f9fd;
-  --text: #1e1b4b;
+  --surface-muted: #f8fafc;
+  --surface-hover: #f1f5f9;
+  --text: #1e293b;
+  --text-strong: #0f172a;
   --text-muted: #64748b;
-  --border: #e0e7ff;
-  --border-strong: #c7d2fe;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
 
-  --primary: #4f46e5;
-  --primary-hover: #4338ca;
-  --primary-soft: #eef2ff;
-  --primary-text: #3730a3;
-  --ring: #6366f1;
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --primary-soft: #eff6ff;
+  --primary-soft-hover: #dbeafe;
+  --primary-text: #1d4ed8;
+  --ring: #3b82f6;
 
-  --success: #059669;
   --success-soft: #ecfdf5;
   --success-text: #047857;
   --danger: #dc2626;
   --danger-soft: #fef2f2;
+  --danger-soft-hover: #fee2e2;
   --danger-text: #b91c1c;
-  --warning-soft: #fffbeb;
-  --warning-text: #b45309;
-
-  --sidebar: #1e1b4b;
-  --sidebar-text: #c7d2fe;
-  --sidebar-muted: #8b93c9;
-  --sidebar-active: #312e81;
+  --warning-soft: #fff7ed;
+  --warning-text: #c2410c;
 
   --radius-sm: 8px;
-  --radius: 12px;
-  --radius-lg: 16px;
-  --shadow-sm: 0 1px 2px rgb(30 27 75 / 0.05);
-  --shadow: 0 1px 3px rgb(30 27 75 / 0.06), 0 4px 16px rgb(30 27 75 / 0.04);
-  --shadow-lg: 0 24px 48px rgb(30 27 75 / 0.18);
+  --radius: 10px;
+  --radius-lg: 14px;
+  --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.05);
+  --shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 2px 8px rgb(15 23 42 / 0.04);
+  --shadow-lg: 0 20px 40px rgb(15 23 42 / 0.16);
   --ease: cubic-bezier(0.2, 0, 0, 1);
 }

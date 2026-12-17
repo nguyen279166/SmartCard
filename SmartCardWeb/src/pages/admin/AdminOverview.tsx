@@ -1,4 +1,4 @@
-import { ArrowLeftRight, CreditCard, LucideIcon, Users } from "lucide-react";
+import { ArrowLeftRight, CreditCard, LucideIcon, RefreshCw, Users } from "lucide-react";
 import { Link } from "react-router-dom";
 import { get } from "../../api/client";
 import { Overview } from "../../api/types";
@@ -12,12 +12,12 @@ export function AdminOverview() {
   return (
     <>
       <PageHeading eyebrow="TỔNG QUAN" title="Phòng thí nghiệm hôm nay">
-        <button className="button" onClick={() => void reload()}>Tải lại</button>
+        {data && <StatusPill ok={data.cardService}>{data.cardService ? "Trình mô phỏng thẻ đang chạy" : "Trình mô phỏng thẻ chưa chạy"}</StatusPill>}
+        <button className="button" onClick={() => void reload()}><RefreshCw aria-hidden="true" />Tải lại</button>
       </PageHeading>
       {error && <p className="feedback error" role="alert">{error}</p>}
       {data && (
         <>
-          <p><StatusPill ok={data.cardService}>{data.cardService ? "Trình mô phỏng thẻ đang chạy" : "Trình mô phỏng thẻ chưa chạy"}</StatusPill></p>
           <div className="metrics">
             <Metric icon={Users} label="Sinh viên" value={data.students} />
             <Metric icon={CreditCard} tone="mint" label="Thẻ đang hoạt động" value={data.cards.ACTIVE} hint={`${data.cards.DISABLED} thẻ chưa kích hoạt / bị khóa`} />
@@ -58,7 +58,7 @@ function Metric({ icon: Icon, tone, label, value, hint }: { icon: LucideIcon; to
   return (
     <div className="metric">
       <span className={tone ? `icon-tile ${tone}` : "icon-tile"} aria-hidden="true"><Icon /></span>
-      <div><span>{label}</span><strong>{value}</strong>{hint && <span>{hint}</span>}</div>
+      <div><span>{label}</span><strong>{value}</strong>{hint && <small>{hint}</small>}</div>
     </div>
   );
 }

@@ -75,7 +75,7 @@ export function LoginPage() {
               ? "Sinh viên: nhập PIN 6 số của thẻ. Lần đầu dùng PIN mặc định quản trị viên đưa, rồi đổi sang PIN của bạn."
               : "Sinh viên đăng nhập bằng mã sinh viên và PIN thẻ; quản trị viên dùng tên đăng nhập và mật khẩu."}
           </p>
-          <button className="button primary" disabled={busy}>
+          <button className="button solid" disabled={busy}>
             {busy ? (studentCode ? "Đang kiểm tra thẻ…" : "Đang đăng nhập…") : "Đăng nhập"}
           </button>
           <Feedback message={message} />
